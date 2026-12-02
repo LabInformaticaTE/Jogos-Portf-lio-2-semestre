@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minecraft 2</title>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d1a16;--paper:#f3ead2;--grass:#5fb52e;--stone:#8a8a8a;--dia:#3de0e0;--panel:#2b2520;--text:#f3ead2;--btn:#ffcf3f;--btnink:#1d1a16;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#0d0b09;--panel:#1c1814}}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{margin:0;min-height:100%;background:var(--ink);color:var(--text);font-family:"Silkscreen","Courier New",monospace}
+body{display:flex;justify-content:center;padding:12px}
+#app{width:100%;max-width:720px;position:relative}
+.screen{display:none;flex-direction:column;gap:14px;align-items:center;text-align:center}
+.screen.on{display:flex}
+h1{font-size:clamp(34px,9vw,60px);margin:0;line-height:1;letter-spacing:1px;text-shadow:4px 4px 0 #000;color:var(--btn)}
+h2{font-size:clamp(28px,7vw,44px);margin:0;text-shadow:3px 3px 0 #000;color:var(--dia)}
+p{margin:0;font-size:15px;line-height:1.5;max-width:46ch}
+canvas{width:100%;height:auto;border:4px solid #000;image-rendering:pixelated;background:#000;display:block;touch-action:manipulation}
+button{font:inherit;font-weight:700;font-size:18px;background:var(--btn);color:var(--btnink);border:4px solid #000;box-shadow:0 5px 0 #000;padding:12px 22px;cursor:pointer;border-radius:0}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #000}
+button:focus-visible,canvas:focus-visible{outline:4px solid var(--dia);outline-offset:3px}
+.hud{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:14px;text-align:left}
+.hud div{background:var(--panel);border:3px solid #000;padding:8px 10px}
+.hud b{display:block;font-size:22px;color:var(--btn)}
+.bar{grid-column:1/-1;height:22px;background:#000;border:3px solid #000;padding:0;position:relative}
+.bar i{display:block;height:100%;width:0;background:var(--grass);transition:width .1s}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.small{font-size:12px;opacity:.85}
+.credit{font-size:13px;color:var(--btn);margin-top:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app">
+
+<section id="s-start" class="screen on" aria-labelledby="t1">
+  <h1 id="t1">Minecraft 2</h1>
+  <canvas id="map" width="480" height="280" role="img" aria-label="Mapa do Minecraft com um X marcando o ponto de escavação"></canvas>
+  <p>Você é Steve e precisa de um diamante para terminar sua Armadura de Diamante. Cave para baixo!</p>
+  <p class="small">Clique no bloco, toque nele, aperte Espaço/Enter ou clique no analógico esquerdo (L3) do controle.</p>
+  <button id="play">Começar a cavar</button>
+  <p class="credit">Desenvolvedor Kevyn Peres de Souza.<br>Obrigado por jogar “Minecraft 2</p>
+</section>
+
+<section id="s-game" class="screen" aria-label="Jogo">
+  <div class="hud">
+    <div>Blocos quebrados<b id="score" aria-live="polite">0</b></div>
+    <div>Camada<b id="layer">Grama</b></div>
+    <div>Profundidade<b id="depth">0 m</b></div>
+    <div>Meta<b>Diamante</b></div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="401" aria-valuenow="0" aria-label="Progresso até o diamante"><i id="fill"></i></div>
+  </div>
+  <canvas id="cv" width="640" height="440" tabindex="0" aria-label="Bloco para quebrar. Clique, toque ou aperte Espaço"></canvas>
+  <div class="row"><button id="mute" aria-pressed="false">Som: ligado</button></div>
+</section>
+
+<section id="s-win" class="screen" aria-labelledby="t2">
+  <h2 id="t2">Você venceu! Parabéns!</h2>
+  <canvas id="wc" width="320" height="200" role="img" aria-label="Armadura de Diamante completa"></canvas>
+  <p>Você quebrou <span id="final">401</span> blocos e achou o diamante da Armadura de Diamante do Steve!</p>
+  <button id="again">Jogar de novo</button>
+  <p class="credit">Desenvolvedor Kevyn Peres de Souza.<br>Obrigado por jogar “Minecraft 2”</p>
+</section>
+
+</main>
+<script>
+(function(){
+"use strict";
+var $=function(i){return document.getElementById(i)};
+var TOTAL=401, GRASS_END=100, STONE_END=400;
+
+/* ---------- textures 16x16 (estilo desenho com contorno) ---------- */
+function rng(seed){return function(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296}}
+function tex(type){
+  var c=document.createElement("canvas");c.width=c.height=16;var x=c.getContext("2d"),r=rng(type.length*77+5);
+  var pal={grass:["#4fa322","#5fb52e","#6fc83a","#3f8c1a"],stone:["#7a7a7a","#8a8a8a","#9a9a9a","#6a6a6a"],diamond:["#7a7a7a","#8a8a8a","#9a9a9a","#6a6a6a"]}[type];
+  for(var i=0;i<16;i++)for(var j=0;j<16;j++){x.fillStyle=pal[Math.floor(r()*4)];x.fillRect(i,j,1,1)}
+  if(type==="diamond"){
+    [[3,3],[4,3],[3,4],[4,4],[9,2],[10,2],[9,3],[10,3],[6,9],[7,9],[6,10],[7,10],[11,10],[12,10],[11,11],[12,11],[2,12],[3,12]].forEach(function(p){
+      x.fillStyle="#3de0e0";x.fillRect(p[0],p[1],1,1)});
+    [[3,3],[9,2],[6,9],[11,10],[2,12]].forEach(function(p){x.fillStyle="#d8ffff";x.fillRect(p[0],p[1],1,1)});
+  }
+  return c;
+}
+var T={grass:tex("grass"),stone:tex("stone"),diamond:tex("diamond")};
+var COL={grass:"#5fb52e",stone:"#8a8a8a",diamond:"#3de0e0"};
+
+/* ---------- mapa da tela inicial ---------- */
+(function(){
+  var c=$("map"),x=c.getContext("2d"),s=10,r=rng(42);
+  for(var i=0;i<48;i++)for(var j=0;j<28;j++){
+    var v=Math.sin(i*.35)+Math.cos(j*.45)+Math.sin((i+j)*.2)+(r()-.5)*.5, col;
+    if(v<-1)col="#2f6fd0";else if(v<-.6)col="#e6d28a";else if(v<.9)col="#5fb52e";else if(v<1.5)col="#3f8c1a";else col="#8a8a8a";
+    x.fillStyle=col;x.fillRect(i*s,j*s,s,s);
+    if(r()<.1){x.fillStyle="rgba(0,0,0,.12)";x.fillRect(i*s,j*s,s,s)}
+  }
+  x.strokeStyle="#000";x.lineWidth=6;x.strokeRect(3,3,474,274);
+  x.strokeStyle="#c22";x.lineWidth=8;x.beginPath();x.moveTo(210,100);x.lineTo(270,160);x.moveTo(270,100);x.lineTo(210,160);x.stroke();
+  x.fillStyle="#000";x.font="bold 16px monospace";x.fillText("Aqui: comece a cavar",172,185);
+})();
+
+/* ---------- estado ---------- */
+var n=0, pop=1, shake=0, swing=0, parts=[], muted=false, playing=false, audio=null;
+var cv=$("cv"),g=cv.getContext("2d");g.imageSmoothingEnabled=false;
+function typeAt(k){return k<=GRASS_END?"grass":(k<=STONE_END?"stone":"diamond")}
+
+/* ---------- som ---------- */
+function beep(f,d,t,v){
+  if(muted)return;
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+    var o=audio.createOscillator(),gn=audio.createGain();
+    o.type=t||"square";o.frequency.value=f;gn.gain.value=v||.05;
+    gn.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+d);
+    o.connect(gn);gn.connect(audio.destination);o.start();o.stop(audio.currentTime+d);
+  }catch(e){}
+}
+
+/* ---------- desenho ---------- */
+function draw(){
+  var W=640,H=440,k=n+1,ty=typeAt(Math.min(k,TOTAL));
+  g.save();
+  if(shake>0){g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake)}
+  // paredes do poço
+  g.fillStyle="#2a1d12";g.fillRect(-10,-10,W+20,H+20);
+  var wall=T[n<GRASS_END?"grass":"stone"];
+  for(var i=0;i<W;i+=64)for(var j=0;j<H;j+=64){
+    var side=(i<130||i>W-190);
+    if(side){g.drawImage(n<GRASS_END?T.stone:T.stone,i,j,64,64)}
+  }
+  // dirt/stone shaft shade
+  g.fillStyle="rgba(0,0,0,.55)";g.fillRect(0,0,W,H);
+  var gr=g.createRadialGradient(W/2,H/2,60,W/2,H/2,380);gr.addColorStop(0,"rgba(255,230,160,.22)");gr.addColorStop(1,"rgba(0,0,0,.6)");
+  g.fillStyle=gr;g.fillRect(0,0,W,H);
+  // bloco
+  var s=280*pop,bx=(W-s)/2,by=70+(280-s)/2+(1-pop)*40;
+  g.imageSmoothingEnabled=false;
+  g.drawImage(T[ty],bx,by,s,s);
+  g.strokeStyle="#000";g.lineWidth=8;g.strokeRect(bx,by,s,s);
+  g.strokeStyle="rgba(255,255,255,.25)";g.lineWidth=4;g.strokeRect(bx+6,by+6,s-12,s-12);
+  // rachaduras ao tocar
+  if(swing>.3){g.strokeStyle="rgba(0,0,0,.6)";g.lineWidth=4;g.beginPath();g.moveTo(bx+s*.5,by+s*.3);g.lineTo(bx+s*.42,by+s*.5);g.lineTo(bx+s*.58,by+s*.65);g.stroke()}
+  // partículas
+  parts.forEach(function(p){g.fillStyle=p.c;g.fillRect(p.x,p.y,p.s,p.s);g.strokeStyle="#000";g.lineWidth=2;g.strokeRect(p.x,p.y,p.s,p.s)});
+  // mão do Steve com picareta
+  var a=swing*-.7;
+  g.save();g.translate(520,430);g.rotate(a);
+  g.fillStyle="#c68a5a";g.fillRect(-30,-150,60,170);g.strokeStyle="#000";g.lineWidth=5;g.strokeRect(-30,-150,60,170);
+  g.fillStyle="#2f86c8";g.fillRect(-30,-30,60,60);g.strokeRect(-30,-30,60,60);
+  g.fillStyle="#6b4423";g.fillRect(-8,-260,16,120);g.strokeRect(-8,-260,16,120);
+  g.fillStyle="#3de0e0";g.fillRect(-60,-290,120,34);g.strokeRect(-60,-290,120,34);
+  g.fillStyle="#d8ffff";g.fillRect(-50,-284,36,8);
+  g.restore();
+  // mira
+  g.strokeStyle="#fff";g.lineWidth=3;g.beginPath();g.moveTo(W/2-10,H/2);g.lineTo(W/2+10,H/2);g.moveTo(W/2,H/2-10);g.lineTo(W/2,H/2+10);g.stroke();
+  g.restore();
+}
+function loop(){
+  pop+=(1-pop)*.25;if(shake>0)shake-=1.2;swing*=.82;
+  parts.forEach(function(p){p.x+=p.vx;p.y+=p.vy;p.vy+=.7;p.life--});
+  parts=parts.filter(function(p){return p.life>0});
+  pollPad();
+  if(playing){draw()}
+  requestAnimationFrame(loop);
+}
+
+/* ---------- jogo ---------- */
+function hud(){
+  var ty=typeAt(Math.max(1,n));
+  $("score").textContent=n;
+  $("layer").textContent=n>=TOTAL?"Diamante":(n<GRASS_END?"Grama":"Pedra");
+  $("depth").textContent=n+" m";
+  $("fill").style.width=(n/TOTAL*100)+"%";
+  $("fill").style.background=n<GRASS_END?COL.grass:(n<STONE_END?COL.stone:COL.dia);
+  document.querySelector(".bar").setAttribute("aria-valuenow",n);
+}
+function hit(){
+  if(!playing)return;
+  var k=n+1,ty=typeAt(k);
+  n=k;swing=1;shake=ty==="diamond"?18:5;pop=.78;
+  var cnt=ty==="diamond"?40:14;
+  for(var i=0;i<cnt;i++)parts.push({x:320+(Math.random()-.5)*160,y:200+(Math.random()-.5)*160,vx:(Math.random()-.5)*12,vy:-Math.random()*9,s:6+Math.random()*10,c:COL[ty],life:28+Math.random()*14});
+  beep(ty==="grass"?300+Math.random()*60:(ty==="stone"?170+Math.random()*40:900),ty==="diamond"?.5:.08,ty==="diamond"?"triangle":"square");
+  hud();
+  if(n>=TOTAL){playing=false;setTimeout(win,650)}
+}
+function show(id){["s-start","s-game","s-win"].forEach(function(s){$(s).classList.toggle("on",s===id)})}
+function start(){n=0;pop=1;parts=[];hud();show("s-game");playing=true;cv.focus({preventScroll:true})}
+function win(){
+  show("s-win");$("final").textContent=n;
+  var c=$("wc"),x=c.getContext("2d");x.fillStyle="#1d1a16";x.fillRect(0,0,320,200);
+  var D=["#3de0e0","#1fb5b5","#d8ffff"];
+  function px(a,b,w,h,col){x.fillStyle=col;x.fillRect(a,b,w,h);x.strokeStyle="#000";x.lineWidth=3;x.strokeRect(a,b,w,h)}
+  px(120,20,80,50,D[0]);px(130,30,60,12,D[2]);px(100,70,120,70,D[1]);px(60,70,40,60,D[0]);px(220,70,40,60,D[0]);px(110,140,45,50,D[0]);px(165,140,45,50,D[0]);
+  beep(660,.2,"triangle",.08);setTimeout(function(){beep(880,.2,"triangle",.08)},180);setTimeout(function(){beep(1320,.5,"triangle",.08)},360);
+}
+
+/* ---------- controles ---------- */
+$("play").onclick=start;$("again").onclick=start;
+cv.addEventListener("pointerdown",function(e){e.preventDefault();hit()});
+document.addEventListener("keydown",function(e){
+  if(playing&&(e.code==="Space"||e.code==="Enter")&&!e.repeat&&document.activeElement.tagName!=="BUTTON"){e.preventDefault();hit()}
+});
+$("mute").onclick=function(){muted=!muted;this.textContent="Som: "+(muted?"desligado":"ligado");this.setAttribute("aria-pressed",muted)};
+// analógico esquerdo (L3 = botão 10) ou A (botão 0)
+var prev={};
+function pollPad(){
+  var pads=navigator.getGamepads?navigator.getGamepads():[];
+  for(var i=0;i<pads.length;i++){var p=pads[i];if(!p)continue;
+    var now=!!(p.buttons[10]&&p.buttons[10].pressed)||!!(p.buttons[0]&&p.buttons[0].pressed);
+    if(now&&!prev[i]){if(playing)hit();else if($("s-start").classList.contains("on"))start();}
+    prev[i]=now;}
+}
+hud();loop();
+})();
+</script>
+</body>
+</html>

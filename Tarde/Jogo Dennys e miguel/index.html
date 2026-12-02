@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Lâminas de Cinza</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:#f4efe6;font-family:system-ui,Segoe UI,Arial,sans-serif;overflow:hidden}
+#app{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
+#box{position:relative;aspect-ratio:5/3;width:min(100vw,calc(100vh*5/3));font-size:16px}
+canvas#c{width:100%;height:100%;display:block;background:#000;touch-action:none}
+#ui{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:.6em;padding:3%;text-align:center;background:rgba(0,0,0,.84);overflow:auto;z-index:5}
+#ui.solid{background:#000}#ui.dlg{background:linear-gradient(transparent 35%,rgba(0,0,0,.9));justify-content:flex-end}
+.bx{width:90%;border:2px solid #f4efe6;background:#0b0b0e;padding:.8em 1em;border-radius:.5em}
+.bx p{font-size:1.15em;margin:.4em 0 .7em}
+h1{font-size:2.6em;margin:.1em;color:#e8c17a;letter-spacing:.08em}h2{font-size:2em;margin:.1em;color:#e8c17a}
+p{margin:.2em;font-size:1.05em;max-width:34em}
+ul{text-align:left;font-size:1.05em;line-height:1.5;margin:.2em}
+button{font:inherit;font-size:1.15em;font-weight:700;min-width:11em;padding:.55em 1.2em;margin:.15em;background:#a8231b;color:#fff;border:2px solid #fff;border-radius:.5em;cursor:pointer}
+button:hover,button:focus{background:#d03226;outline:3px solid #e8c17a}
+#pb{position:absolute;right:.5em;bottom:.5em;z-index:3;min-width:0;font-size:.9em;padding:.3em .8em;background:#222}
+#tc{display:none;position:absolute;inset:0;pointer-events:none;z-index:4}
+#tc button{pointer-events:auto;min-width:0;margin:0;opacity:.8;touch-action:none;user-select:none;-webkit-user-select:none;font-size:1em;padding:0}
+#dp{position:absolute;left:2%;bottom:3%;display:grid;grid-template-columns:repeat(3,4.2em);grid-template-rows:repeat(2,4.2em);gap:.3em}
+#dp [data-k=w]{grid-area:1/2}#dp [data-k=a]{grid-area:2/1}#dp [data-k=s]{grid-area:2/2}#dp [data-k=d]{grid-area:2/3}
+#ab{position:absolute;right:2%;bottom:9%;display:flex;flex-direction:column;gap:.4em}#ab button{width:6em;height:3.6em}
+@media (pointer:coarse){#tc{display:block}#pb{bottom:auto;top:.5em}}
+</style></head><body>
+<div id="app"><div id="box">
+<canvas id="c" width="800" height="480"></canvas>
+<div id="tc"><div id="dp"><button data-k="w">▲</button><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div>
+<div id="ab"><button data-a="atk">Atacar</button><button data-a="blk">Defender</button><button data-a="mag">Magia</button></div></div>
+<button id="pb" onclick="pauseGame()">Pausa</button>
+<div id="ui"></div>
+</div></div>
+<script>
+const $=id=>document.getElementById(id),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const cv=$('c'),ctx=cv.getContext('2d'),ui=$('ui'),box=$('box'),W=800,H=480;
+function fit(){box.style.fontSize=(box.clientWidth/50)+'px'}addEventListener('resize',fit);
+const T={guard:{n:'Guarda Real',hp:4,sp:75,dmg:8,col:'#8d96a6',san:3},cult:{n:'Cultista',hp:4,sp:95,dmg:7,col:'#9a45bb',san:0},
+cmd:{n:'Comandante',hp:8,sp:85,dmg:11,col:'#c29a2e',san:3},gen:{n:'General',hp:12,sp:90,dmg:14,col:'#c0482f',san:3},
+saint:{n:'Santo da Espada',hp:16,sp:115,dmg:14,col:'#e8e8f2',san:0},king:{n:'Rei',hp:26,sp:75,dmg:16,col:'#e0b83a',san:0},
+dummy:{n:'Boneco',hp:4,sp:0,dmg:0,col:'#b08850',san:0}};
+const L=[
+{n:'1. Reino (passado)',o:'Ande até o Rei (WASD)',c:['#2b2236','#6e5a3a'],story:1,rug:1,obs:[[330,170,50,50],[330,300,50,50]],e:[],it:[],npc:['Rei',690,240],
+intro:[['Narrador','Índia Antiga. Jonathan Jones Larper serve ao reino com suas duas machetes.'],['Narrador','Use W A S D para andar até o Rei.']],
+outro:[['Rei','Jonathan, o reino não precisa mais de você. Guardas, prendam-no!'],['Narrador','Seus companheiros resistem e todos caem. Você é deixado por morto.'],['Ex-noiva','Eu... não posso ajudar, Jonathan.'],['Jonathan','Nunca mais confiarei nesta coroa. Terras baldias, me acolham.']]},
+{n:'2. Fazenda de treino',o:'Destrua os 4 bonecos de treino',c:['#2d3a1e','#7a6a3a'],obs:[[360,220,40,40],[150,120,40,40]],
+e:[['dummy',450,140],['dummy',450,350],['dummy',620,240],['dummy',300,400]],it:[['A',150,400]],g:'mast',
+intro:[['Treinador','Ferido e traído, Jonathan treina. ESPAÇO ataca os bonecos.'],['Treinador','Segure SHIFT para defender. Defesa no último instante atordoa o inimigo, e um atordoado pode ser finalizado!']],
+outro:[['Treinador','Você está pronto. Mas a vingança exige mais que aço.']]},
+{n:'3. Tribo cultista na caverna',o:'Derrote os 4 cultistas',c:['#1a1226','#3a2a4a'],obs:[[250,140,50,60],[500,300,60,50],[380,230,40,40]],
+e:[['cult',600,130],['cult',650,250],['cult',600,380],['cult',500,200]],it:[['W',100,400]],g0:1,
+intro:[['Líder Cultista','Um soldado sangrando de ódio... Prove seu valor e receba a magia negra.'],['Sistema','MAGIA NEGRA desbloqueada! Tecla E (recarrega). Cada uso abala sua sanidade.']],
+outro:[['Líder Cultista','Que a escuridão guie você ao portão do reino.']]},
+{n:'4. Portão do reino',o:'Elimine os guardas e o comandante',c:['#2a2a30','#555a6a'],obs:[[300,100,40,80],[300,330,40,80],[520,200,40,80]],
+e:[['guard',620,150,0],['guard',650,300,0],['guard',600,400,0],['cmd',650,240,1]],it:[['W',120,110]],
+intro:[['Narrador','Os guardas do portão eram seus antigos companheiros. Matar traz peso à mente.']],
+outro:[['Narrador','O portão cai. Uma taverna ainda acesa chama você.']]},
+{n:'5. Taverna',o:'Limpe a taverna. Fale com a taverneira (ESPAÇO)',c:['#3a2314','#7a4a24'],obs:[[250,160,70,50],[250,320,70,50],[480,160,70,50],[480,320,70,50]],
+e:[['guard',620,120],['guard',680,250],['guard',620,400]],it:[['$',400,260],['$',150,400]],inn:[110,130],
+intro:[['Taverneira','Informantes do rei bebem aqui. Elimine-os e eu falo do coliseu.'],['Sistema','Missão secundária. Perto da taverneira, ESPAÇO descansa por 10 moedas (vida cheia, sanidade +40).']],
+outro:[['Taverneira','O Rei reuniu seus generais no coliseu. Boa sorte.']]},
+{n:'6. Coliseu do reino',o:'Sobreviva a 3 ondas',c:['#4a3a20','#b8954a'],obs:[[385,225,50,50]],
+e:[['cmd',620,150,0],['cmd',620,330,0],['gen',650,240,1],['saint',650,240,2]],it:[['A',100,400]],g:'spell2',
+intro:[['Narrador','A multidão ruge. Comandantes, um General e um Santo da Espada aguardam.']],
+outro:[['Santo da Espada','Você luta como alguém que já morreu.']]},
+{n:'7. Sala do Rei',o:'Derrote guardas, o Santo e o Rei',c:['#2a0f14','#6a1f2a'],rug:1,obs:[[200,120,40,40],[200,320,40,40],[560,120,40,40],[560,320,40,40]],
+e:[['guard',620,150,0],['guard',620,330,0],['saint',650,240,1],['king',650,240,2]],it:[['W',100,400]],npc:['Ex-noiva',90,140,1],
+intro:[['Rei','Voltou para morrer, soldado?'],['Ex-noiva','Jonathan, pare! Por favor!'],['Jonathan','Este reino me enterrou vivo. Agora eu o enterro.']],
+outro:[['Rei','Você... venceu...'],['Narrador','O reino cai. A ex-noiva observa em silêncio.'],['Ex-noiva','Jonathan... o que você fará comigo?']]}];
+let G,P,E,IT,FX,keys={},scene='menu',pend,wave,lvl,snap,flash=0,msg='',msgT=0,DL,DI,DCB,DCH,back='menu';
+const show=(h,c)=>{ui.className=c||'';ui.innerHTML=h;ui.style.display='flex'},hide=()=>{ui.style.display='none'},say=(t,s)=>{msg=t;msgT=s||2.2};
+function menu(){scene='menu';show(`<canvas id="hc" width="180" height="230"></canvas><h1>LÂMINAS DE CINZA</h1><p>Jonathan Jones Larper · Aventura e RPG · 14+</p><button onclick="newGame()">Jogar</button><button onclick="how('menu')">Como jogar</button><button onclick="credits()">Créditos</button>`,'solid');hero($('hc').getContext('2d'))}
+function how(b){back=b;show(`<h2>Como jogar</h2><ul><li><b>W A S D</b>: andar (ou setas na tela no celular)</li><li><b>ESPAÇO</b> ou clique: atacar com as machetes</li><li><b>SHIFT</b> ou <b>K</b>: defender. Defesa no último instante atordoa o inimigo</li><li><b>E</b>: magia negra (após a fase 3). Abala a sanidade</li><li>Inimigo com aviso <b>FINALIZAR</b> ou atordoado: ataque para finalizar</li><li>Vida baixa faz você perder uma machete. Colete armas (M), armaduras (A) e moedas ($)</li><li>Sanidade baixa aumenta o dano que você recebe</li></ul><button onclick="${b==='menu'?'menu()':'pauseMenu()'}">Voltar</button>`)}
+function credits(){show(`<h2>Créditos</h2><p>Arquitetura, história e personagens: turma dos estudantes (Fardos).</p><p>Código gerado a partir das decisões da turma.</p><button onclick="menu()">Voltar</button>`)}
+function newGame(){G={lv:0,kills:0,coins:0,spell:0,mast:0,maxhp:100,def:0,mach:2,hp:100,san:100,time:0,rest:0,end:0};startLevel(0)}
+function startLevel(i,retry){lvl=L[i];G.lv=i;if(!retry){G.hp=Math.min(G.maxhp,G.hp+25);snap=JSON.stringify(G)}
+P={x:80,y:240,vx:0,vy:0,fx:1,fy:0,at:0,bl:0,blT:0,cd:0,inv:0};E=[];FX=[];IT=lvl.it.map(a=>({k:a[0],x:a[1],y:a[2]}));pend=lvl.e.slice();wave=0;if(pend.length)spawnWave();
+if(lvl.g0)G.spell=1;hide();if(retry){scene='play';say('Tente novamente!')}else dialog(lvl.intro,()=>{scene='play'})}
+function spawnWave(){const w=wave++,a=pend.filter(x=>(x[3]||0)===w);pend=pend.filter(x=>(x[3]||0)!==w);
+a.forEach(x=>{const t=T[x[0]];E.push({t:x[0],x:x[1],y:x[2],vx:0,vy:0,hp:t.hp,mx:t.hp,cd:1+Math.random(),wu:0,stun:0,hit:0})});if(w>0)say('Nova onda: '+T[a[0][0]].n+'!')}
+function dialog(l,cb,ch){DL=l;DI=0;DCB=cb;DCH=ch;scene='dlg';dline()}
+function dline(){const l=DL[DI],last=DI===DL.length-1;const b=last&&DCH?DCH.map((c,i)=>`<button onclick="pick(${i})">${c}</button>`).join(''):`<button onclick="dnext()">Continuar (Espaço)</button>`;
+show(`<div class="bx"><b>${l[0]}</b><p>${l[1]}</p>${b}</div>`,'dlg')}
+function dnext(){if(DI<DL.length-1){DI++;dline()}else{hide();DCB()}}function pick(i){hide();DCB(i)}
+function finish(){scene='dlg';const l=lvl.outro.slice();if(lvl.g==='mast'){G.mast++;l.push(['Sistema','Maestria com armas +1 (mais dano).'])}
+if(lvl.g==='spell2'){G.spell=2;l.push(['Sistema','Magia negra aprimorada: mais dano e alcance.'])}
+const last=G.lv===6;dialog(l,i=>{if(last){G.end=i;endScreen('win')}else startLevel(G.lv+1)},last?['Poupá-la','Seguir sem olhar para trás']:null)}
+function die(){scene='dead';show(`<h2>VOCÊ CAIU</h2><p>Sua vingança ainda não terminou.</p><button onclick="retry()">Tentar novamente</button><button onclick="endScreen('quit')">Desistir</button>`)}
+function retry(){G=JSON.parse(snap);G.hp=Math.round(G.maxhp*.7);G.san=Math.max(G.san,50);startLevel(G.lv,true)}
+function pauseGame(){if(scene==='play'){scene='pause';pauseMenu()}}
+function pauseMenu(){scene='pause';show(`<h2>Pausa</h2><button onclick="hide();scene='play'">Continuar</button><button onclick="how('pause')">Como jogar</button><button onclick="endScreen('quit')">Desistir</button>`)}
+function endScreen(k){scene='end';const w=k==='win',t=w?(G.end===0?'Você poupou a ex-noiva. A vingança foi completa, mas algo em você ainda respira.':'Você seguiu sem olhar para trás. O reino virou cinzas e o silêncio tomou conta.'):'Você abandonou a vingança (ou caiu em combate). O reino segue de pé.';
+show(`<h1>${w?'VINGANÇA CONSUMADA':'O CAMINHO TERMINA AQUI'}</h1><p>${t}</p><ul><li>Mortes causadas: <b>${G.kills}</b></li><li>Moedas: ${G.coins}</li><li>Progresso: fase ${G.lv+1} de 7${w?' (concluído)':''}</li><li>Maestria: ${G.mast} · Magia: ${['bloqueada','básica','aprimorada'][G.spell]} · Machetes: ${G.mach}</li></ul><button onclick="newGame()">Jogar novamente</button><button onclick="menu()">Voltar ao início</button>`,'solid')}
+function move(o,dt,r){o.x=cl(o.x+o.vx*dt,r+10,W-r-10);o.y=cl(o.y+o.vy*dt,70+r,H-r-10);
+for(const b of lvl.obs){const cx=cl(o.x,b[0],b[0]+b[2]),cy=cl(o.y,b[1],b[1]+b[3]);let dx=o.x-cx,dy=o.y-cy,d=Math.hypot(dx,dy);if(d<r){if(!d){dx=1;dy=0;d=1}o.x=cx+dx/d*r;o.y=cy+dy/d*r}}}
+const dmgP=()=>.8+.6*G.mach+.4*G.mast;
+function part(x,y,n,c){for(let i=0;i<n;i++)FX.push({x,y,vx:(Math.random()-.5)*220,vy:(Math.random()-.5)*220,t:.5,c})}
+function attack(){if(scene!=='play'||P.at>0||P.bl)return;P.at=.3;
+if(lvl.inn&&Math.hypot(P.x-lvl.inn[0],P.y-lvl.inn[1])<75){if(G.coins>=10&&!G.rest){G.coins-=10;G.rest=1;G.hp=G.maxhp;G.san=Math.min(100,G.san+40);say('Você descansou: vida cheia, sanidade +40')}else say(G.rest?'Você já descansou aqui.':'Precisa de 10 moedas.');return}
+for(const e of [...E]){const dx=e.x-P.x,dy=e.y-P.y,d=Math.hypot(dx,dy)||1;if(d<68&&(dx*P.fx+dy*P.fy)/d>.1)hurtE(e,dmgP())}}
+function cast(){if(scene!=='play'||!G.spell||P.cd>0)return;P.cd=4;G.san=Math.max(0,G.san-6);const r=G.spell>1?170:120,d=G.spell>1?5:3;FX.push({x:P.x,y:P.y,r:r,t:.5,ring:1});
+for(const e of [...E])if(Math.hypot(e.x-P.x,e.y-P.y)<r+10)hurtE(e,d)}
+function hurtE(e,d){const fin=e.t!=='dummy'&&(e.stun>0||e.hp<=e.mx*.3);e.hit=.15;part(e.x,e.y,8,'#b00');
+if(fin){e.hp=0;say('FINALIZAÇÃO!',1.2);G.hp=Math.min(G.maxhp,G.hp+4);flash=.15}else e.hp-=d;
+if(e.hp<=0){E.splice(E.indexOf(e),1);if(e.t==='dummy')return;G.kills++;G.san=Math.max(0,G.san-T[e.t].san);
+if(G.kills%8===0){G.mast++;say('Maestria +1!')}
+const r=Math.random();if(r<.55)IT.push({k:'$',x:e.x,y:e.y});else if(r<.95&&G.mach<2)IT.push({k:'W',x:e.x,y:e.y});else if(r>.9)IT.push({k:'A',x:e.x,y:e.y})}}
+function hitP(d,e){if(P.inv>0)return;if(P.bl){if(P.blT<.25){e.stun=1.6;e.wu=0;say('DEFESA PERFEITA! Inimigo atordoado',1.4);part(P.x,P.y,10,'#fff');return}d*=.25}
+G.hp-=d*(1-G.def)*(G.san<30?1.5:1);P.inv=.5;flash=.2;part(P.x,P.y,8,'#c00');
+if(G.mach===2&&G.hp<G.maxhp*.55){G.mach=1;say('Você perdeu uma machete! Colete armas (M).',3)}
+if(G.hp<=0){G.hp=0;die()}}
+function upd(dt){const k=keys;P.bl=k.k?1:0;P.blT=k.k?P.blT+dt:0;
+let ax=(k.d?1:0)-(k.a?1:0),ay=(k.s?1:0)-(k.w?1:0);const m=Math.hypot(ax,ay);if(m){ax/=m;ay/=m;P.fx=ax;P.fy=ay}
+const sp=P.bl?100:190,f=Math.min(1,dt*10);P.vx+=(ax*sp-P.vx)*f;P.vy+=(ay*sp-P.vy)*f;move(P,dt,14);
+P.at=Math.max(0,P.at-dt);P.cd=Math.max(0,P.cd-dt);P.inv=Math.max(0,P.inv-dt);flash=Math.max(0,flash-dt);msgT-=dt;G.time+=dt;
+for(const e of E){const t=T[e.t];e.hit=Math.max(0,e.hit-dt);if(e.stun>0){e.stun-=dt;continue}
+const dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy)||1;if(e.wu>0){e.wu-=dt;if(e.wu<=0&&d<58)hitP(t.dmg,e);continue}
+if(t.sp){let vx=dx/d*t.sp,vy=dy/d*t.sp;if(d<32){vx=vy=0}
+for(const o of E)if(o!==e){const ox=e.x-o.x,oy=e.y-o.y,od=Math.hypot(ox,oy);if(od>0&&od<28){vx+=ox/od*60;vy+=oy/od*60}}
+e.vx=vx;e.vy=vy;move(e,dt,14);e.cd-=dt;if(d<44&&e.cd<=0){e.wu=.45;e.cd=1.3+Math.random()*.5}}}
+for(const it of [...IT])if(Math.hypot(it.x-P.x,it.y-P.y)<24){IT.splice(IT.indexOf(it),1);
+if(it.k==='W'){if(G.mach<2){G.mach=2;say('Machete recuperada!')}else{G.coins+=5;say('+5 moedas')}}
+else if(it.k==='A'){G.def=Math.min(.5,G.def+.1);G.maxhp+=10;G.hp+=10;say('Armadura: +10 vida e menos dano')}else{G.coins+=8;say('+8 moedas')}}
+for(let i=FX.length-1;i>=0;i--){const q=FX[i];q.t-=dt;if(!q.ring){q.x+=q.vx*dt;q.y+=q.vy*dt}if(q.t<=0)FX.splice(i,1)}
+if(scene!=='play')return;
+if(lvl.story){if(Math.hypot(P.x-lvl.npc[1],P.y-lvl.npc[2])<55)finish()}else if(!E.length){if(pend.length)spawnWave();else finish()}}
+function txt(s,x,y,sz,c,al){ctx.font='bold '+sz+'px system-ui,Arial';ctx.fillStyle=c||'#fff';ctx.textAlign=al||'left';ctx.fillText(s,x,y)}
+function person(x,y,fx,fy,col,mach,sw,blk,sc){ctx.save();ctx.translate(x,y);ctx.scale(sc||1,sc||1);ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(0,12,15,6,0,0,7);ctx.fill();
+ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,0,14,0,7);ctx.fill();ctx.strokeStyle='#c01818';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,14,.3,2.6);ctx.stroke();
+ctx.fillStyle='#d3a47a';ctx.beginPath();ctx.arc(fx*4,fy*4-3,7,0,7);ctx.fill();
+const a=Math.atan2(fy,fx);ctx.strokeStyle='#e4e9f0';ctx.lineWidth=3;
+for(let i=0;i<mach;i++){const an=a+(i?.55:-.55)+(sw?(1-sw/.3)*2.4-1.2:0);ctx.beginPath();ctx.moveTo(Math.cos(an)*10,Math.sin(an)*10);ctx.lineTo(Math.cos(an)*34,Math.sin(an)*34);ctx.stroke()}
+if(blk){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,22,a-.9,a+.9);ctx.stroke()}ctx.restore()}
+function hero(c){c.fillStyle='#000';c.fillRect(0,0,180,230);c.save();c.translate(90,110);c.fillStyle='#26303c';c.fillRect(-26,-10,52,95);c.fillStyle='#c01818';c.fillRect(-26,-10,52,10);
+c.fillStyle='#d3a47a';c.beginPath();c.arc(0,-34,20,0,7);c.fill();c.fillStyle='#111';c.fillRect(-14,-42,28,6);
+c.lineWidth=7;for(const s of[-1,1]){c.strokeStyle='#e4e9f0';c.beginPath();c.moveTo(s*30,30);c.lineTo(s*44,100);c.stroke();c.strokeStyle='#a00000';c.beginPath();c.moveTo(s*40,75);c.lineTo(s*44,100);c.stroke()}c.restore()}
+function item(it){ctx.fillStyle=it.k==='W'?'#d8dde6':it.k==='A'?'#5a8ae0':'#e8c030';ctx.beginPath();ctx.arc(it.x,it.y,11,0,7);ctx.fill();ctx.strokeStyle='#000';ctx.lineWidth=2;ctx.stroke();txt(it.k==='W'?'M':it.k,it.x,it.y+5,13,'#000','center')}
+function bar(x,y,w,v,mx,c,l){ctx.fillStyle='#000';ctx.fillRect(x,y,w,16);ctx.fillStyle=c;ctx.fillRect(x,y,w*cl(v/mx,0,1),16);ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.strokeRect(x,y,w,16);txt(l+' '+Math.ceil(v),x+5,y+13,13)}
+function draw(){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,lvl.c[0]);g.addColorStop(1,lvl.c[1]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ctx.strokeStyle='rgba(255,255,255,.06)';ctx.lineWidth=1;for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,70);ctx.lineTo(x,H);ctx.stroke()}for(let y=70;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+if(lvl.rug){ctx.fillStyle='#7a1620';ctx.fillRect(0,215,W,50)}
+for(const b of lvl.obs){ctx.fillStyle='#1c1c20';ctx.fillRect(...b);ctx.strokeStyle='#ddd';ctx.lineWidth=2;ctx.strokeRect(...b)}
+if(lvl.npc){const n=lvl.npc;ctx.fillStyle=n[0]==='Rei'?'#e0b83a':'#e08ab0';ctx.beginPath();ctx.arc(n[1],n[2],14,0,7);ctx.fill();txt(n[0],n[1],n[2]-22,13,'#fff','center')}
+if(lvl.inn){ctx.fillStyle='#d09050';ctx.beginPath();ctx.arc(lvl.inn[0],lvl.inn[1],14,0,7);ctx.fill();txt('Taverneira (ESPAÇO)',lvl.inn[0],lvl.inn[1]-22,13,'#fff','center')}
+IT.forEach(item);
+for(const e of E){const t=T[e.t];ctx.fillStyle=e.hit>0?'#fff':t.col;ctx.beginPath();ctx.arc(e.x,e.y,14,0,7);ctx.fill();ctx.strokeStyle='#000';ctx.lineWidth=2;ctx.stroke();
+txt(t.n,e.x,e.y-30,11,'#fff','center');ctx.fillStyle='#000';ctx.fillRect(e.x-16,e.y-26,32,5);ctx.fillStyle='#e03030';ctx.fillRect(e.x-16,e.y-26,32*e.hp/e.mx,5);
+if(e.wu>0){txt('!',e.x,e.y+7,24,'#f33','center');ctx.strokeStyle='#f33';ctx.beginPath();ctx.arc(e.x,e.y,22,0,7);ctx.stroke()}
+if(e.stun>0)txt('ATORDOADO',e.x,e.y+32,12,'#ff0','center');else if(e.t!=='dummy'&&e.hp<=e.mx*.3)txt('FINALIZAR',e.x,e.y+32,12,'#ff0','center')}
+if(P.inv<=0||Math.floor(P.inv*20)%2)person(P.x,P.y,P.fx,P.fy,'#33404f',G.mach,P.at,P.bl);
+for(const q of FX){if(q.ring){ctx.strokeStyle='rgba(170,60,220,'+q.t*2+')';ctx.lineWidth=6;ctx.beginPath();ctx.arc(q.x,q.y,q.r*(1-q.t*1.5+.25),0,7);ctx.stroke()}else{ctx.fillStyle=q.c;ctx.fillRect(q.x,q.y,4,4)}}
+if(G.san<30){const r=ctx.createRadialGradient(W/2,H/2,150,W/2,H/2,520);r.addColorStop(0,'rgba(0,0,0,0)');r.addColorStop(1,'rgba(60,0,70,.7)');ctx.fillStyle=r;ctx.fillRect(0,70,W,H)}
+if(flash>0){ctx.fillStyle='rgba(255,255,255,'+flash*2+')';ctx.fillRect(0,70,W,H)}
+ctx.fillStyle='#000';ctx.fillRect(0,0,W,70);bar(12,10,230,G.hp,G.maxhp,'#b3261e','VIDA');bar(12,34,230,G.san,100,'#7a3fa8','SANIDADE');
+txt('MORTES: '+G.kills,260,24,16,'#e8c17a');txt('MOEDAS: '+G.coins,260,48,14);txt(lvl.n,W-12,22,15,'#fff','right');txt(lvl.o,W-12,44,13,'#ddd','right');
+if(G.san<30)txt('MENTE ABALADA: dano maior',12,64,12,'#f9c');if(G.spell)txt(P.cd>0?'Magia: '+P.cd.toFixed(1)+'s':'Magia pronta (E)',420,48,12,'#d9a8ff');
+if(msgT>0)txt(msg,W/2,110,20,'#ffe08a','center')}
+let last=0;function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(scene==='play')upd(dt);if(scene==='menu'||scene==='end'){ctx.fillStyle='#000';ctx.fillRect(0,0,W,H)}else draw();requestAnimationFrame(loop)}
+const KM={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ShiftLeft:'k',ShiftRight:'k',KeyK:'k'};
+addEventListener('keydown',e=>{if(e.repeat&&e.code==='Space')e.preventDefault();
+if(scene==='dlg'){if((e.code==='Space'||e.code==='Enter')&&!(DI===DL.length-1&&DCH)){e.preventDefault();dnext()}return}
+if(KM[e.code])keys[KM[e.code]]=true;if(e.code==='Space'){e.preventDefault();attack()}if(e.code==='KeyE')cast();if(e.code==='Escape')pauseGame()});
+addEventListener('keyup',e=>{if(KM[e.code])keys[KM[e.code]]=false});addEventListener('blur',()=>{keys={}});
+cv.addEventListener('pointerdown',()=>attack());
+document.querySelectorAll('#tc button').forEach(b=>{const k=b.dataset.k,a=b.dataset.a;
+b.addEventListener('pointerdown',e=>{e.preventDefault();if(k)keys[k]=true;if(a==='atk')attack();if(a==='mag')cast();if(a==='blk')keys.k=true});
+['pointerup','pointerleave','pointercancel'].forEach(v=>b.addEventListener(v,()=>{if(k)keys[k]=false;if(a==='blk')keys.k=false}))});
+G={kills:0,coins:0,hp:100,maxhp:100,san:100,spell:0,mach:2,mast:0,def:0,lv:0};lvl=L[0];P={x:0,y:0,at:0,cd:0,inv:0,fx:1,fy:0,bl:0};E=[];IT=[];FX=[];
+fit();menu();requestAnimationFrame(loop);
+</script></body></html>
