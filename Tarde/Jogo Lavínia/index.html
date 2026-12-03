@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Casas Estranhas</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#040807;color:#e6f4f0;font-family:system-ui,"Segoe UI",Arial,sans-serif;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center}
+#w{position:relative;width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;background:#000;overflow:hidden;font-size:16px}
+canvas{width:100%;height:100%;display:block}
+.hide{display:none!important}
+#hud{position:absolute;inset:0;pointer-events:none}
+#hud>*{position:absolute}#hud button,#st{pointer-events:auto}
+#st{left:1.5%;top:2%;background:#000b;padding:.5em .8em;border-radius:.6em;font-weight:700;line-height:1.6}
+.row{display:flex;align-items:center;gap:.5em}
+.bat,.bar{display:inline-block;width:7em;height:1em;border:2px solid #cde;border-radius:3px;position:relative;background:#0008}
+.bat:after{content:"";position:absolute;right:-.5em;top:.2em;width:.3em;height:.4em;background:#cde}
+.bat i,.bar i{display:block;height:100%}.bar i{background:#6af}#vv{background:#fb4!important}
+#tr{right:1.5%;top:2%;display:flex;gap:.5em;align-items:center}
+#dy{background:#000b;padding:.4em .7em;border-radius:.5em;font-size:.9em}
+.b,.ic{font:inherit;font-weight:700;color:#fff;background:#14423f;border:2px solid #7fd;border-radius:.6em;padding:.45em 1em;cursor:pointer;min-height:2.5em}
+.b:hover,.ic:hover{background:#1d6560}.b.on{background:#b8721c;border-color:#fd8}
+#ib{left:0;top:0;width:100%;height:100%}#ib div{position:absolute;display:flex;flex-direction:column;gap:.3em;pointer-events:auto}
+#hb{left:50%;bottom:14%;transform:translateX(-50%);display:flex;gap:.5em;align-items:center;background:#000c;padding:.4em .8em;border-radius:.6em}
+#pk{left:50%;bottom:2%;transform:translateX(-50%);display:flex;gap:.4em}
+.sl{width:3.2em;height:3.2em;font-size:1.1em;background:#000b;border:2px solid #7fd;border-radius:.5em;color:#fff;position:relative;cursor:pointer}
+.sl.on{background:#b8721c}.sl sup{position:absolute;left:.3em;top:0;font-size:.65em}
+#bag{left:1.5%;bottom:2%;font-size:1.6em}#cr{right:1.5%;bottom:2%}
+#pad{left:2%;bottom:15%;display:none;grid-template-columns:repeat(3,3.4em);grid-template-rows:repeat(3,3.4em);gap:.3em}
+.touch #pad{display:grid}#pad .ic{padding:0;font-size:1.2em;opacity:.85}
+#ms{position:absolute;top:13%;left:50%;transform:translateX(-50%);max-width:72%;background:#000e;border:2px solid #7fd;padding:.6em 1em;border-radius:.6em;display:none;font-size:1.05em;text-align:center;z-index:5}
+#m{position:absolute;inset:0;background:#000c;display:none;align-items:center;justify-content:center;z-index:6}
+#m>div{max-width:82%;max-height:94%;overflow:auto;background:#0d2220;border:2px solid #7fd;border-radius:.8em;padding:.8em 1.4em;font-size:1.05em;line-height:1.45}
+h1{font-size:3em;margin:0;letter-spacing:.08em}h2{margin:.2em 0}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:.5em;margin:.6em 0}.r{display:flex;gap:.5em;flex-wrap:wrap;margin-top:.5em}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7em;text-align:center;background:radial-gradient(#173a36,#030807);z-index:4;padding:1em}
+#dead{background:#000;z-index:7}#fl{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s;z-index:3}
+.scr .b{min-width:15em}
+</style></head><body>
+<div id="w">
+<canvas id="c" width="960" height="540"></canvas>
+<div id="fl"></div>
+<div id="hud" class="hide">
+ <div id="st"><div class="row">Vida: <span class="bat"><i id="bv"></i></span><b id="bt"></b></div>
+ <div class="row">San: <span class="bar"><i id="sv"></i></span><b id="sT"></b></div>
+ <div class="row">Von: <span class="bar"><i id="vv"></i></span><b id="vT"></b></div></div>
+ <div id="tr"><span id="dy"></span><button class="ic" onclick="diary()" aria-label="Caderno">📓</button><button class="ic" onclick="sets()" aria-label="Configurações">⚙</button></div>
+ <div id="ib"></div><div id="hb" class="hide"></div><div id="pk"></div>
+ <button id="bag" class="ic" onclick="bag()" aria-label="Mochila">🎒</button>
+ <button id="cr" class="b" onclick="P.cr=!P.cr;this.textContent=P.cr?'⬆ Levantar':'⬇ Agachar'">⬇ Agachar</button>
+ <div id="pad"><span></span><button class="ic" data-k="ArrowUp">▲</button><span></span><button class="ic" data-k="ArrowLeft">◀</button><button class="ic" onclick="doAct(0)">E</button><button class="ic" data-k="ArrowRight">▶</button><span></span><button class="ic" data-k="ArrowDown">▼</button><span></span></div>
+</div>
+<div id="ms" role="status"></div><div id="m"></div>
+<div id="ti" class="scr"><h1>CASAS ESTRANHAS</h1><p>Um jogo de terror e enigmas</p>
+ <button class="b" id="ct" onclick="cont()">Continuar</button><button class="b" onclick="newGame()">Começar</button>
+ <button class="b" onclick="sets()">Configurações</button><button class="b" onclick="how()">Como jogar</button><button class="b" onclick="cred()">Créditos</button></div>
+<div id="end" class="scr hide"></div>
+<div id="dead" class="scr hide"><h2>Tudo escureceu...</h2><button class="b" onclick="revive()">Voltar ao jogo</button></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),C=$('#c'),X=C.getContext('2d');
+const IT={lanterna:['🔦','Lanterna'],kit:['🩹','Kit médico'],oni:['🍙','Onigiri'],cha:['🍵','Chá quente'],cel:['📱','Celular',1],planta:['🗺','Planta da casa',1],
+k1:['🗝','Chave da escada',1],k2:['🗝','Chave do armário',1],k3:['🗝','Chave da despensa',1],
+a1:['🖼','Desenho: casa e árvore'],a2:['🖼','Desenho: Yuki'],a3:['🖼','Desenho: senhora'],a4:['🖼','Desenho: bebê'],
+b1:['🖼','Desenho da menina'],b2:['📄','Laudo da psicóloga',1],c1:['🖼','Desenho “Eu e a mamãe”'],c2:['📄','Carta da professora',1]};
+const HA={lanterna:'Ligar/Desligar',kit:'Usar',oni:'Comer',cha:'Beber',cel:'Ligar'};
+const HT=['Camadas: o fundo vem primeiro, e o bebê vem por último.','Três sinais: porta ausente, sorriso borrado e galhos pontudos com o passarinho protegido.','O rabisco cinza veio depois do que escondia e antes das figuras de Yūta e Naomi.'];
+const LV=['Curioso','Ocultista','Experiente'];
+let G,sc='home',P={x:840,y:270,cr:0,fx:1,fy:0},hold=null,run=0,modal=0,mt,lamp=0,narr=0,snd=1,lastMus=0,keys={},cur='',curA=[],dl=null,at=0,last=0;
+const newS=()=>({vida:60,san:50,von:50,solved:[0,0,0],outro:0,lvl:0,hints:2,day:1,t:0,p:['cel'],bk:[],stash:[],f:{},tk:{},clues:[]});
+G=newS();
+const has=id=>G.p.includes(id)||G.bk.includes(id);
+const spaces=()=>{const s=G.bk.filter(i=>IT[i][2]).length;return Math.ceil(s/2)+G.bk.length-s};
+function add(id){if(G.p.length<5){G.p.push(id);return 1}G.bk.push(id);if(spaces()>15){G.bk.pop();msg('Mochila cheia!');return 0}return 1}
+function rm(id){let i=G.p.indexOf(id);if(i>=0)G.p.splice(i,1);else{i=G.bk.indexOf(id);if(i>=0)G.bk.splice(i,1)}}
+function speak(t){if(!narr||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[“”]/g,''));u.lang='pt-BR';speechSynthesis.speak(u)}catch(e){}}
+function msg(t,c){const m=$('#ms');m.textContent=t;m.style.display='block';clearTimeout(mt);mt=setTimeout(()=>m.style.display='none',6000);if(c&&!G.clues.includes(t))G.clues.push(t);speak(t)}
+function M(h){$('#m').innerHTML='<div>'+h+'</div>';$('#m').style.display='flex';modal=1;keys={}}
+function CM(){$('#m').style.display='none';modal=0}
+function flash(c){const f=$('#fl');f.style.background=c;f.style.opacity=.6;setTimeout(()=>f.style.opacity=0,250)}
+function hud(){if(hold&&!has(hold))hold=null;const v=Math.max(0,Math.round(G.vida/60*100)),b=$('#bv');$('#bt').textContent=v+'%';b.style.width=v+'%';b.style.background=v>=70?'#3c3':v>=50?'#dd3':v>=30?'#f93':'#e33';
+$('#sT').textContent=Math.round(G.san*2)+'%';$('#sv').style.width=G.san*2+'%';$('#vT').textContent=Math.round(G.von*2)+'%';$('#vv').style.width=G.von*2+'%';
+$('#dy').textContent='Dia '+G.day+' · '+SC[sc].n+(G.outro==1?' · Outro Lado: '+LV[G.lvl]+' · Dicas: '+G.hints:'');
+$('#pk').innerHTML=[0,1,2,3,4].map(i=>{const id=G.p[i];return '<button class="sl '+(id&&id==hold?'on':'')+'" '+(id?'title="'+IT[id][1]+'" onclick="setHold(\''+id+'\')"':'')+'>'+(id?IT[id][0]:'')+'<sup>'+(i+1)+'</sup></button>'}).join('');
+const hb=$('#hb');if(hold){hb.classList.remove('hide');hb.innerHTML=IT[hold][0]+' '+IT[hold][1]+' <button class=b onclick="useHold()">'+(HA[hold]||'Olhar')+'</button><button class=b onclick="hold=null;hud()">Guardar</button>'}else hb.classList.add('hide')}
+function setHold(id){hold=hold==id?null:id;hud()}
+function useHold(){const h=hold;if(!h)return;
+if(h=='lanterna'){lamp=!lamp;msg(lamp?'Lanterna ligada.':'Lanterna desligada.')}
+else if(h=='kit'){G.vida=Math.min(60,G.vida+30);rm(h);msg('Você usou o kit médico: +30 de vida.')}
+else if(h=='oni'){G.von=Math.min(50,G.von+12);rm(h);msg('Você comeu: +12 de vontade.')}
+else if(h=='cha'){G.von=Math.min(50,G.von+8);G.san=Math.min(50,G.san+3);rm(h);msg('Você bebeu o chá: +8 de vontade e +3 de sanidade.')}
+else if(h=='cel')contact();else msg(IT[h][1]+': guardado para a investigação.');hud()}
+function bag(){M('<h2>🎒 Mochila ('+spaces()+'/15 espaços)</h2><p>Itens pequenos: 2 ocupam 1 espaço. Toque num item para segurá-lo.</p><div class=g style="grid-template-columns:repeat(3,1fr)">'+(G.bk.map(i=>'<button class=b onclick="CM();setHold(\''+i+'\')">'+IT[i][0]+' '+IT[i][1]+'</button>').join('')||'<p>Vazia.</p>')+'</div><button class=b onclick="CM()">Fechar</button>')}
+function diary(){M('<h2>📓 Caderno de pistas</h2>'+(G.clues.map(c=>'<p>• '+c+'</p>').join('')||'<p>Nenhuma pista ainda.</p>')+'<button class=b onclick="CM()">Fechar</button>')}
+const L=(t,c)=>()=>msg(t,c);
+const give=(id,k)=>()=>{if(k&&G.tk[k]===G.day){msg('Já peguei isso hoje. Volte amanhã.');return}if(add(id)){if(k)G.tk[k]=G.day;msg('Você pegou: '+IT[id][1]);hud()}};
+const Ab=(f,t)=>['Abrir',()=>{G.f[f]=1;msg(t)},()=>!G.f[f]];
+const Lk=(f,t,c)=>['Olhar',()=>{G.f[f]=1;msg(t,c)}];
+const Pg=(id,f,h)=>['Pegar',give(id),()=>(!f||G.f[f])&&!has(id)&&!(h!=null&&G.solved[h])];
+const O=(x,y,w,h,e,l,a,s=1,tp)=>({x,y,w,h,e,l,a,s,tp});
+const Tb=(h,need,x)=>O(x,400,160,70,'🧩','Mesa de montagem',[['Usar',()=>G.solved[h]?msg('Você já desvendou esta imagem.'):need.every(has)?pz(h,0):msg('Ainda faltam peças: olhe, abra e pegue as coisas dos cômodos.')]]);
+const Dr=(x,y,l,fn)=>O(x,y,26,80,'🚪',l,[[l,fn]]);
+const H=(x,h)=>{const o=O(x,50,170,120,'🏠','Casa '+(h+1),[['Entrar',()=>enter(h)]]);o.lk=()=>h>0&&!G.solved[h-1];return o};
+const N=(x,y,e,l,id,v)=>{const o=O(x,y,56,64,e,l,[['Falar',()=>talk(id)]]);o.np=1;o.v=v;return o};
+const Sc=(f,n,t)=>['Olhar',()=>{if(!G.f[f]){G.f[f]=1;scare(n,t)}else msg('Nada de novo aqui, só um arrepio.')}];
+const SC={
+home:{n:'Casa de Haruto (porão)',w:[[460,20,20,200],[460,320,20,200]],o:[
+ O(40,40,110,90,'🚽','Banheiro',[['Olhar',L('Um banheiro minúsculo. Este porão não tem nenhuma entrada para a casa de cima.')]]),
+ O(40,380,140,90,'🛏','Cama',[['Dormir',sleep]]),
+ O(220,40,100,60,'📦','Suprimentos',[['Lanterna',give('lanterna'),()=>!has('lanterna')],['Kit médico',give('kit','ka')],['Comida',give('oni','kb')]]),
+ O(520,50,140,70,'💻','Escrivaninha',[['Olhar',L('Yanaoka ligou: vai ter um filho e procura uma casa. Duas coisas o intrigam: um espaço sem porta e um quarto sem janelas. Investigue a Casa 1.',1)]]),
+ O(780,50,110,70,'🗄','Estante',[['Guardar tudo',()=>stash()],['Pegar guardados',()=>take(),()=>G.stash.length>0]]),
+ O(520,420,70,50,'📻','Rádio',[['Ouvir música',music]]),
+ Dr(912,230,'Sair',()=>go('rua',130,270))]},
+rua:{n:'Rua',o:[
+ O(30,230,70,80,'🏚','Porão de Haruto',[['Entrar',()=>go('home',840,270)]]),H(170,0),H(420,1),H(670,2),
+ O(850,360,90,100,'🏪','Loja',[['Pegar onigiri',give('oni','kc')]]),
+ N(470,340,'🧑','Kurihara','ku',()=>1),
+ N(190,400,'👴','Casal vizinho','v1',()=>G.solved[0]),N(440,400,'👩‍💼','Vendedora','v2',()=>G.solved[1]),N(690,400,'👵','Senhora vizinha','v3',()=>G.solved[2])]},
+c1a:{n:'Casa 1 – Térreo',o:[
+ Dr(22,230,'Sair',()=>go('rua',255,215)),
+ O(200,40,100,50,'🗄','Gaveta',[Ab('g1','Dentro da gaveta há uma chave pequena.'),Pg('k1','g1')]),
+ O(500,40,100,60,'💻','Computador',[['Olhar',L('Blog da família: “Montamos o desenho em camadas. A casa e a árvore ficam no fundo. Depois entra a Yuki, depois a senhora, e por último o bebê.”',1)]]),
+ O(700,40,90,60,'🖼','Quadro',[Lk('q1','O quadro “Casa, árvore, pessoa” esconde uma folha: o desenho da casa e da árvore.'),Pg('a1','q1',0)]),
+ O(120,420,110,70,'🚪','Despensa',[Ab('d1','Na despensa escura há uma folha com o desenho de uma mulher deitada: Yuki.'),Pg('a2','d1',0)]),
+ O(330,180,40,140,'▒','Vão sem porta',[['Olhar',L('Um pequeno espaço entre as paredes, sem porta. Impossível entrar.',1)]]),
+ O(420,330,70,40,'⚠','Tábua',[],0,[10,'Uma tábua cede! Você se machuca.']),
+ Dr(902,230,'Subir',()=>has('k1')?go('c1b',60,270):msg('A escada está trancada. Falta uma chave.'))]},
+c1b:{n:'Casa 1 – Segundo andar',o:[
+ Dr(22,230,'Descer',()=>go('c1a',860,270)),
+ O(150,50,90,50,'📓','Caderno',[Lk('n1','O caderno de uma senhora tem uma folha solta com a figura de uma senhora idosa.'),Pg('a3','n1',0)]),
+ O(400,50,110,80,'🛏','Berço',[['Olhar',()=>{if(!G.f.b1){G.f.b1=1;scare(4,'A boneca no berço vira a cabeça!')}else msg('Sob o colchão há o desenho de um bebê.')}],Pg('a4','b1',0)]),
+ O(700,50,70,50,'📻','Rádio velho',[['Ligar',()=>G.outro==1?contact():G.outro==0?offer(0):msg('Só estática.')]]),
+ O(300,280,70,40,'⚠','Pregos',[],0,[8,'Pregos soltos no chão!']),
+ O(700,380,50,80,'🪞','Espelho',[Sc('e1',3,'Seu reflexo sorri sozinho!')]),Tb(0,['a1','a2','a3','a4'],430)]},
+c2a:{n:'Casa 2 – Térreo',o:[
+ Dr(22,230,'Sair',()=>go('rua',505,215)),
+ O(200,40,100,60,'🗄','Armário',[Ab('g2','No armário há uma chave.'),Pg('k2','g2')]),
+ O(520,40,90,50,'📁','Pasta',[Lk('p2','A pasta guarda o laudo de uma psicóloga infantil.'),Pg('b2','p2',1)]),
+ O(300,380,110,90,'🔺','Cômodo triangular',[['Olhar',L('Um cômodo triangular estranho, sem utilidade. Algo foi escondido aqui.',1)]]),
+ O(430,270,70,40,'⚠','Fio',[],0,[8,'Um fio solto dá um choque!']),
+ Dr(902,230,'Subir',()=>has('k2')?go('c2b',60,270):msg('A escada está trancada. Falta uma chave.'))]},
+c2b:{n:'Casa 2 – Quarto de criança',o:[
+ Dr(22,230,'Descer',()=>go('c2a',860,270)),
+ O(150,50,100,60,'🖍','Mesa da criança',[Lk('m2','Sobre a mesa há um desenho: menina, casa, árvore e passarinho.'),Pg('b1','m2',1)]),
+ O(700,50,70,50,'💡','Interruptor',[['Piscar luzes',()=>G.outro==1?contact():G.outro==0?offer(1):msg('As luzes só piscam.')]]),
+ O(300,280,70,40,'⚠','Brinquedos',[],0,[6,'Você pisa em peças de brinquedo!']),
+ O(700,380,50,80,'🪞','Espelho',[Sc('e2',5,'O espelho embaça e uma mão aparece!')]),Tb(1,['b1','b2'],430)]},
+c3a:{n:'Casa 3 – Hall e corredor',o:[
+ Dr(22,230,'Sair',()=>go('rua',755,215)),
+ O(200,40,100,60,'🗄','Despensa',[Ab('g3','Na despensa há uma chave.'),Pg('k3','g3')]),
+ O(560,40,120,50,'🚪','Porta japonesa',[['Abrir',()=>has('k3')?go('c3b',60,270):msg('A porta de correr está trancada. Falta uma chave.')]]),
+ O(420,330,70,40,'⚠','Piso',[],0,[7,'O piso do corredor range e cede!']),
+ O(850,215,80,110,'🕯','Altar budista',[['Olhar',L('Um altar budista no fim do longo corredor. Há três velas e três lugares para números.',1)],['Orar (código)',()=>G.solved.every(x=>x)?pz(3,0):msg('O altar parece selado. Desvende as três imagens antes.')]])]},
+c3b:{n:'Casa 3 – Quartos japoneses',o:[
+ Dr(22,230,'Voltar',()=>go('c3a',700,150)),
+ O(150,50,100,60,'🗄','Cômoda',[Lk('c1','No fundo da cômoda: o desenho “Eu e a mamãe”, um prédio com um borrão cinza.'),Pg('c1','c1',2)]),
+ O(400,50,110,60,'✉','Escrivaninha',[Lk('e3','Carta da professora Miho: “O rabisco cinza foi feito DEPOIS do que escondia e ANTES de Yūta e Naomi.”',1),Pg('c2','e3',2)]),
+ O(700,50,60,50,'📷','Foto da família',[Sc('f3',4,'Os olhos da foto acompanham você!')]),
+ O(300,300,80,40,'⚠','Tatame',[],0,[10,'O tatame cede!']),Tb(2,['c1','c2'],430)]}};
+function enter(h){if(h>0&&!G.solved[h-1]){msg('A porta está trancada. Desvende a casa anterior primeiro.');return}go('c'+(h+1)+'a',60,270)}
+function go(s,x,y){sc=s;P.x=x;P.y=y;cur='';hud();save()}
+function newDay(){G.day++;G.t=0;G.hints=[2,4,6][G.lvl];hud()}
+function sleep(){G.von=Math.min(50,G.von+25);newDay();msg('Você dormiu. Um novo dia começa e as dicas voltaram.');save()}
+function stash(){G.stash.push(...G.p,...G.bk);G.p=[];G.bk=[];hold=null;msg('Itens guardados na estante.');hud()}
+function take(){const a=G.stash;G.stash=[];a.forEach(i=>{if(!add(i))G.stash.push(i)});msg('Você pegou os itens guardados.');hud()}
+function tone(){if(!snd)return;try{const a=new(window.AudioContext||window.webkitAudioContext)();[262,330,392,523].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain(),s=a.currentTime+i*.3;o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.05,s);g.gain.exponentialRampToValueAtTime(.001,s+.3);o.start(s);o.stop(s+.3)})}catch(e){}}
+function music(){if(performance.now()-lastMus<20000){msg('Dê um tempo ao rádio...');return}lastMus=performance.now();G.san=Math.min(50,G.san+8);tone();msg('Você ouve música. +8 de sanidade.');hud()}
+function hurt(n,t){G.vida=Math.max(0,G.vida-n);flash('#c00');msg(t+' (−'+n+' de vida)');hud();if(G.vida<=0)die()}
+function scare(n,t){const d=n+(G.outro==1?2:0);G.san=Math.max(0,G.san-d);flash('#fff');msg(t+' (−'+d+' de sanidade)');hud()}
+function die(){run=0;CM();$('#dead').classList.remove('hide')}
+function revive(){$('#dead').classList.add('hide');G.vida=60;G.p=['cel'];G.bk=[];hold=null;lamp=0;run=1;go('home',840,270);msg('Você acordou na casa de Haruto. Perdeu os itens dos bolsos e da mochila.')}
+function offer(f){M('<h2>O Outro Lado</h2><p>Um chiado sussurra seu nome. Aceitar o contato com os mortos dá dicas, mas custa 5 de sanidade, sustos doem 2 a mais e espíritos podem atacar.</p><div class=r><button class=b onclick="ou(1)">Aceitar</button><button class=b onclick="ou('+(f?-1:0)+')">Recusar</button></div>');
+window.ou=v=>{CM();G.outro=v;if(v==1){G.san=Math.max(0,G.san-5);msg('Você aceitou O Outro Lado (Curioso). −5 de sanidade. Use rádio, celular ou luzes para tentar contato.')}else msg(f?'Você recusou O Outro Lado.':'Você recusou, por enquanto.');hud()}}
+function contact(){if(G.outro!=1)return msg('Nada responde.');if(sc[0]!='c')return msg('O sinal só chega dentro das casas.');if(G.hints<=0)return msg('Os espíritos já falaram demais hoje. Volte amanhã.');
+if(Math.random()<[.45,.6,.75][G.lvl]){G.hints--;msg('Um espírito sussurra: “'+HT[+sc[1]-1]+'”',1)}else msg('Só chiado... o contato falhou. Tente de novo.');hud()}
+const ct=id=>G.f['c'+id]=(G.f['c'+id]||0)+1;
+const num=(id,fk,tr)=>ct(id)==1&&fk!=null?['Eu vi o número '+fk+' na casa.',1]:['Eu vi o número '+tr+' na casa.',0];
+const gift=(id,l)=>{if(G.tk['h'+id]===G.day)return['Hoje já ajudei o que pude. Volte amanhã.',0];G.tk['h'+id]=G.day;if(Math.random()<.65){const i=l[Math.floor(Math.random()*l.length)];if(add(i)){hud();return['Tome, leve isto: '+IT[i][1]+'.',0]}return['Sua mochila está cheia!',0]}return['Hoje não tenho nada sobrando, desculpe.',0]};
+const NP={ku:{n:'Kurihara',q:[['Tem alguma dica?',()=>{const i=G.solved.indexOf(0);return[i<0?'O código do altar vem dos três vizinhos, na ordem das casas. Use Perceber: nem todos falam a verdade!':HT[i],0]}],['O que você acha das casas?',()=>['Casas não têm quartos sem janelas à toa. Anote tudo no caderno!',0]]]},
+v1:{n:'Casal de vizinhos',q:[['Conheciam os moradores?',()=>['Conhecíamos a Yuki. Ela morreu no parto e a família se mudou logo depois.',0]],['Viram algum número na Casa 1?',()=>num('v1',7,4)],['Podem nos ajudar?',()=>gift('v1',['kit','cha'])]]},
+v2:{n:'Vendedora do imóvel',q:[['Conheceu a antiga moradora?',()=>['Sim, uma menina quieta. A mãe dela morreu e ninguém fala disso.',0]],['Viu algum número na Casa 2?',()=>num('v2',null,1)],['Tem a planta da casa?',()=>has('planta')?['Você já tem a planta.',0]:add('planta')?(hud(),['Aqui está a planta da casa.',0]):['Mochila cheia!',0]]]},
+v3:{n:'Senhora vizinha',q:[['Conheceu Yūta e Naomi?',()=>['Naomi vivia assustada, dizia que estavam sendo seguidos. Depois o menino sumiu.',0]],['Viu algum número na Casa 3?',()=>num('v3',3,8)],['Pode ajudar?',()=>gift('v3',['oni','cha'])]]}};
+function talk(id){dl={id,t:id=='ku'?'Oi, Haruto! Posso ajudar com ideias.':'Olá. Em que posso ajudar?',lie:0,last:''};dd()}
+function dd(){const n=NP[dl.id];speak(dl.t);M('<h2>💬 '+n.n+'</h2><p>'+dl.t+'</p><div class=g style="grid-template-columns:1fr">'+n.q.map((q,i)=>'<button class=b onclick="dq('+i+')">'+q[0]+'</button>').join('')+'</div><div class=r><button class=b onclick="dp()">👁 Perceber</button><button class=b onclick="dr()">🔁 Repetir</button>'+(G.outro==1?'<button class=b onclick="dh()">👻 Dica do Outro Lado</button>':'')+'<button class=b onclick="CM()">Sair</button></div>')}
+window.dq=i=>{const r=NP[dl.id].q[i][1]();dl.t=dl.last=r[0];dl.lie=r[1];const c=NP[dl.id].n+': '+r[0];if(!G.clues.includes(c))G.clues.push(c);dd()};
+window.dp=()=>{dl.t=dl.lie?'Você percebe: '+NP[dl.id].n+' rói as unhas e mexe muito as mãos. Parece mentir.':'Você percebe: parece calmo(a) e firme, sem sinais de mentira.';dd()};
+window.dr=()=>{dl.t=dl.last||dl.t;dd()};
+window.dh=()=>{if(G.hints<=0)dl.t='Os espíritos não respondem mais hoje.';else{G.hints--;dl.t='Um espírito sussurra: '+(dl.last?(dl.lie?'ele está mentindo.':'ele diz a verdade.'):'faça uma pergunta primeiro.')}hud();dd()};
+const PS=[
+[{t:'Casa 1 – Monte a cena: clique nos desenhos do FUNDO para a FRENTE.',m:'o',o:['Bebê','Yuki','Casa e árvore','Senhora idosa'],a:['Casa e árvore','Yuki','Senhora idosa','Bebê']},
+ {t:'O que a imagem revela?',m:'p',o:['Uma festa de aniversário em família','Yuki morreu no parto, num crime cometido por uma senhora idosa','Um passeio no parque','Uma mudança de casa'],a:[1]}],
+[{t:'Casa 2 – Marque os 3 sinais que a análise psicológica encontrou no desenho.',m:'p',o:['Casa sem porta','Sol enorme e feliz','Sorriso borrado','Nuvem de chuva','Árvore pontuda com passarinho protegido','Muitas flores coloridas'],a:[0,2,4]},
+ {t:'O que o desenho esconde?',m:'p',o:['Uma menina feliz, sem problemas','Bloqueio emocional e desejo de proteger algo frágil num ambiente hostil','Apenas um passatempo','Raiva de passarinhos'],a:[1]}],
+[{t:'Casa 3 – Em que ordem o desenho “Eu e a mamãe” foi feito (do 1º ao último)?',m:'o',o:['Yūta e Naomi','Rabisco cinza','Prédio','Algo escondido na porta'],a:['Prédio','Algo escondido na porta','Rabisco cinza','Yūta e Naomi']},
+ {t:'O que o rabisco cinza significa?',m:'p',o:['Um erro qualquer de criança','Uma tentativa de encobrir algo ligado ao passado de Naomi','Tinta derramada','Uma nuvem'],a:[1]}],
+[{t:'ALTAR – Monte o código: o número de cada vizinho, na ordem Casa 1, 2 e 3.',m:'o',o:'0123456789'.split(''),a:['4','1','8']}]];
+function pz(h,s,fb){const p=PS[h][s];let sel=[];
+const dw=f=>M('<h2>'+p.t+'</h2>'+(f?'<p><b>✖ '+f+'</b></p>':'')+'<div class=g>'+p.o.map((o,i)=>{const k=sel.indexOf(i);return '<button class="b '+(k>=0?'on':'')+'" onclick="pk('+i+')">'+(k>=0?(p.m=='o'?(k+1)+'º ':'✔ '):'')+o+'</button>'}).join('')+'</div><div class=r><button class=b onclick="pc()">Conferir</button><button class=b onclick="pl()">Limpar</button><button class=b onclick="CM()">Sair</button></div>');
+window.pk=i=>{if(sel.includes(i))sel=sel.filter(x=>x!=i);else if(p.a.length==1)sel=[i];else if(sel.length<p.a.length)sel.push(i);dw()};
+window.pl=()=>{sel=[];dw()};
+window.pc=()=>{const ok=p.m=='o'?sel.map(i=>p.o[i]).join('|')==p.a.join('|'):sel.slice().sort().join()==p.a.slice().sort().join();
+if(!ok){sel=[];dw('Isso não faz sentido ainda. Reveja as pistas no caderno e tente de novo.');return}
+if(s+1<PS[h].length)pz(h,s+1);else{CM();h==3?win():solveH(h)}};dw(fb)}
+function solveH(h){G.solved[h]=1;let t=['Casa 1 desvendada! O casal de vizinhos e a Casa 2 foram liberados.','Casa 2 desvendada! A vendedora do imóvel e a Casa 3 foram liberadas.','Casa 3 desvendada! A senhora vizinha apareceu na rua. Procure o código do altar.'][h];
+if(G.outro==1&&G.san>=25&&G.lvl<2){G.lvl++;G.hints=[2,4,6][G.lvl];t+=' O Outro Lado subiu para '+LV[G.lvl]+'!'}msg(t);hud();save()}
+function win(){run=0;try{localStorage.removeItem('ce1')}catch(e){}$('#hud').classList.add('hide');const e=$('#end');e.classList.remove('hide');
+e.innerHTML='<div style="font-size:3.5em">👴 👵 🧑 👨</div><div style="font-size:2.2em">🍲 🍙 🍵</div><p>Anos depois, Haruto vive numa casa maior e nova, paga com o que ganhou investigando. Na sala, ele, Kurihara e o casal de idosos comem e riem juntos.</p><h1>FIM</h1><p>Casas desvendadas: 3/3 · Dias: '+G.day+' · Outro Lado: '+(G.outro==1?LV[G.lvl]:'não usado')+' · Vida: '+Math.round(G.vida/60*100)+'%</p><div class=r style="justify-content:center"><button class=b onclick="newGame()">Jogar novamente</button><button class=b onclick="toTitle()">Voltar ao início</button></div>'}
+const hasSave=()=>{try{return!!localStorage.getItem('ce1')}catch(e){return 0}};
+function save(){try{localStorage.setItem('ce1',JSON.stringify({G,sc,x:P.x,y:P.y}))}catch(e){}}
+function begin(){$('#ti').classList.add('hide');$('#end').classList.add('hide');$('#dead').classList.add('hide');$('#hud').classList.remove('hide');CM();run=1;lamp=0;hold=null;hud()}
+function newGame(){G=newS();sc='home';P.x=840;P.y=270;P.cr=0;begin();M('<h2>Casas Estranhas</h2><p>Haruto recebeu uma ligação de Yanaoka, um velho amigo. Ele terá o primeiro filho e procura uma boa casa, mas há um detalhe que o deixa em dúvida: um pequeno espaço sem porta e um quarto sem janelas.</p><p>Saia do seu porão e vá até a Casa 1. Procure a imagem escondida e desvende a história por trás dela.</p><button class=b onclick="CM()">Começar a investigação</button>')}
+function cont(){try{const d=JSON.parse(localStorage.getItem('ce1'));G=d.G;sc=d.sc;P.x=d.x;P.y=d.y;begin();msg('Jogo carregado.')}catch(e){newGame()}}
+function toTitle(){run=0;CM();$('#hud').classList.add('hide');$('#end').classList.add('hide');$('#dead').classList.add('hide');$('#ti').classList.remove('hide');$('#ct').classList.toggle('hide',!hasSave())}
+function sets(){M('<h2>Configurações</h2><div class=r><button class=b onclick="snd=!snd;sets()">Som: '+(snd?'LIGADO':'DESLIGADO')+'</button><button class=b onclick="narr=!narr;sets()">Narração: '+(narr?'LIGADA':'DESLIGADA')+'</button></div><div class=r><button class=b onclick="how()">Como jogar</button>'+(run?'<button class=b onclick="CM();save();toTitle()">Salvar e voltar ao início</button>':'')+'<button class=b onclick="CM()">Fechar</button></div>')}
+function how(){M('<h2>Como jogar</h2><p>• <b>Setas</b>: mover (também na diagonal). <b>E</b> ou os botões perto dos objetos: interagir. <b>1 a 5</b>: segurar item do bolso.</p><p>• Olhe, abra e pegue pistas. Monte as imagens na mesa de cada casa para liberar a próxima.</p><p>• Cuide da <b>Vida</b> (armadilhas), da <b>Sanidade</b> (sustos; ouça música no rádio) e da <b>Vontade</b> (comer, dormir). Se a vida acabar, você volta ao porão e perde os itens carregados.</p><p>• Converse com os NPCs e use <b>Perceber</b> para ver se mentem. <b>O Outro Lado</b> dá dicas por rádio, celular ou luzes, mas custa sanidade e traz espíritos.</p><p>• Mochila: 15 espaços (itens pequenos: 2 por espaço). Cada dia dura 4,5 minutos.</p><button class=b onclick="CM()">Entendi</button>')}
+function cred(){M('<h2>Créditos</h2><p>Ideia, história, regras e fases: turma de estudantes.<br>Jogo: primeira versão jogável em HTML.</p><button class=b onclick="CM()">Fechar</button>')}
+function near(){let b=null,bd=60;SC[sc].o.forEach(o=>{if(o.tp||(o.v&&!o.v()))return;const cx=Math.max(o.x,Math.min(P.x,o.x+o.w)),cy=Math.max(o.y,Math.min(P.y,o.y+o.h)),d=Math.hypot(P.x-cx,P.y-cy);if(d<bd){bd=d;b=o}});return b}
+function hit(x,y){const r=P.cr?9:11;if(x-r<20||x+r>940||y-r<20||y+r>520)return 1;const S=SC[sc];
+for(const w of S.w||[])if(x+r>w[0]&&x-r<w[0]+w[2]&&y+r>w[1]&&y-r<w[1]+w[3])return 1;
+for(const o of S.o){if(!o.s||(o.v&&!o.v()))continue;if(x+r>o.x&&x-r<o.x+o.w&&y+r>o.y&&y-r<o.y+o.h)return 1}return 0}
+function doAct(i){const a=curA[i];if(a&&run&&!modal){a[1]();cur='';if(run)hud()}}
+function ui(){if(!run||modal){if(cur){$('#ib').innerHTML='';cur=''}curA=[];return}
+const o=near(),a=o?o.a.filter(x=>!x[2]||x[2]()):[],k=o?sc+o.l+a.map(x=>x[0]).join():'';curA=a;if(k==cur)return;cur=k;const ib=$('#ib');ib.innerHTML='';if(!a.length)return;
+const d=document.createElement('div'),top=o.y<80;d.style.left=(o.x+o.w/2)/9.6+'%';d.style.top=(top?o.y+o.h+22:o.y-6)/5.4+'%';d.style.transform=top?'translate(-50%,0)':'translate(-50%,-100%)';
+a.forEach((x,i)=>{const b=document.createElement('button');b.className='b';b.textContent=(o.np?'💬 ':'')+x[0];b.onclick=()=>doAct(i);d.appendChild(b)});ib.appendChild(d)}
+function update(d){if(!run||modal)return;G.t+=d;if(G.t>=270){newDay();msg('Amanheceu. Um novo dia: as dicas voltaram.')}
+G.von=Math.max(0,G.von-d/25);
+const dx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),dy=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
+if(dx||dy){const l=Math.hypot(dx,dy),s=(P.cr?70:140)*(G.von<=0?.6:1)*d,nx=P.x+dx/l*s,ny=P.y+dy/l*s;if(!hit(nx,P.y))P.x=nx;if(!hit(P.x,ny))P.y=ny;P.fx=dx;P.fy=dy}
+SC[sc].o.forEach((o,i)=>{if(run&&o.tp&&!G.f['t'+sc+i]&&Math.abs(P.x-o.x-o.w/2)<o.w/2+8&&Math.abs(P.y-o.y-o.h/2)<o.h/2+8){G.f['t'+sc+i]=1;hurt(o.tp[0],o.tp[1])}});
+at+=d;if(at>20){at=0;hud();if(G.outro==1&&sc[0]=='c'&&Math.random()<[.5,.35,.2][G.lvl]*(P.cr?.5:1))hurt(6,'Um espírito te ataca!')}}
+function draw(){const S=SC[sc],h=sc[0]=='c',nt=G.t>135,dk=h||nt;
+X.fillStyle=h?'#16302f':nt?'#10302c':'#b49b6e';X.fillRect(0,0,960,540);
+if(sc=='rua'){X.fillStyle=nt?'#0a1f1d':'#8d7650';X.fillRect(0,200,960,110)}
+X.fillStyle=h?'#06100f':nt?'#061412':'#4a3a28';X.fillRect(0,0,960,20);X.fillRect(0,520,960,20);X.fillRect(0,0,20,540);X.fillRect(940,0,20,540);(S.w||[]).forEach(w=>X.fillRect(...w));
+X.textAlign='center';X.textBaseline='middle';
+S.o.forEach((o,i)=>{if(o.v&&!o.v())return;const cx=o.x+o.w/2;
+if(o.tp){X.fillStyle='rgba(0,0,0,.22)';X.fillRect(o.x,o.y,o.w,o.h);if(G.f['t'+sc+i]){X.font='24px sans-serif';X.fillText('⚠',cx,o.y+o.h/2)}return}
+if(!o.np){X.fillStyle=dk?'#2d5a55':'#7a5c38';X.strokeStyle=dk?'#8fd':'#3c2a14';X.lineWidth=2;X.fillRect(o.x,o.y,o.w,o.h);X.strokeRect(o.x,o.y,o.w,o.h)}
+X.font=Math.min(o.np?44:o.h*.6,44)+'px sans-serif';X.fillStyle='#fff';X.fillText(o.lk&&o.lk()?'🔒':o.e,cx,o.y+o.h/2);
+X.font='bold 13px sans-serif';X.lineWidth=3;X.strokeStyle='#000c';X.strokeText(o.l,cx,o.y+o.h+10);X.fillStyle='#fff';X.fillText(o.l,cx,o.y+o.h+10)});
+const r=P.cr?9:11;X.fillStyle='#e0cfa0';X.beginPath();X.arc(P.x,P.y,r,0,7);X.fill();X.fillStyle='#222';X.beginPath();X.arc(P.x+P.fx*3,P.y+P.fy*3,r*.5,0,7);X.fill();
+if(h){const R=lamp&&has('lanterna')?300:170,g=X.createRadialGradient(P.x,P.y,20,P.x,P.y,R);g.addColorStop(0,'rgba(0,8,8,0)');g.addColorStop(1,'rgba(0,6,6,.93)');X.fillStyle=g;X.fillRect(0,0,960,540)}
+else if(nt){X.fillStyle='rgba(0,40,50,.3)';X.fillRect(0,0,960,540)}}
+function loop(t){const d=Math.min(.05,(t-last)/1000||0);last=t;update(d);ui();draw();requestAnimationFrame(loop)}
+addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')){keys[e.key]=1;e.preventDefault();return}if(!run||modal)return;
+if(e.key=='e'||e.key=='E')doAct(0);else if(e.key>='1'&&e.key<='5'){const i=G.p[e.key-1];if(i)setHold(i)}else if(e.key=='Escape')sets()});
+addEventListener('keyup',e=>delete keys[e.key]);addEventListener('blur',()=>keys={});
+document.querySelectorAll('#pad [data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();keys[k]=1};['pointerup','pointerleave','pointercancel'].forEach(v=>b.addEventListener(v,()=>delete keys[k]))});
+if('ontouchstart' in window||navigator.maxTouchPoints>0)$('#w').classList.add('touch');
+function rs(){$('#w').style.fontSize=Math.max(9,$('#w').clientWidth/48)+'px'}addEventListener('resize',rs);rs();
+$('#ct').classList.toggle('hide',!hasSave());
+requestAnimationFrame(loop);
+</script></body></html>
