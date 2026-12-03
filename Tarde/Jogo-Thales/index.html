@@ -1,0 +1,787 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yuri Kombat</title>
+<style>
+:root{--gold:#f4c15d;--bg:#090b12;--panel:#202433}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:var(--bg);color:white;font-family:Arial,sans-serif;display:grid;place-items:center}
+#app{width:min(1100px,100%);background:#11131d;border:2px solid #34394a;border-radius:18px;overflow:hidden}
+header{padding:16px;background:#171a26;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:27px;font-weight:1000;color:var(--gold)}
+.logo span{color:white}
+main{padding:20px}
+button{border:0;border-radius:10px;padding:13px 18px;font-weight:bold;cursor:pointer;background:var(--gold);color:#17131a}
+button.secondary{background:#33394b;color:white}
+.screen{display:none}
+.screen.active{display:block}
+.hero{min-height:400px;display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;background:radial-gradient(ellipse,#52313c,#11131d);padding:25px;border-radius:14px}
+h1{font-size:65px;color:var(--gold);line-height:.9}
+.hero p{line-height:1.6}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.sectionTitle{color:var(--gold);font-size:30px}
+.roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:18px 0}
+.fighter{background:var(--panel);border:2px solid #3c4357;border-radius:14px;padding:12px;text-align:center;cursor:pointer;min-height:140px}
+.fighter.selected{border-color:var(--gold)}
+.fighter.locked{opacity:.4;cursor:not-allowed}
+.avatar{font-size:55px;height:75px;display:grid;place-items:center}
+.fighter b{display:block;margin:5px}
+.fighter small{color:#b7bdca}
+.pickLabel{color:var(--gold);font-weight:bold;margin-top:20px}
+.settings{background:var(--panel);padding:15px;border-radius:12px;margin:15px 0;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+select{padding:10px;background:#111521;color:white;border-radius:8px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.hud{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin-bottom:12px}
+.health{height:22px;background:#54202a;border:2px solid white;border-radius:20px;overflow:hidden}
+.health div{height:100%;width:100%;background:linear-gradient(90deg,#e43e43,#ff9a56);transition:width .1s}
+.enemy div{background:linear-gradient(90deg,#f2b94e,#e64b45)}
+.hudName{font-weight:bold;margin-bottom:5px}
+.round{color:var(--gold);font-weight:bold}
+.arenaWrap{position:relative}
+#arena{width:100%;display:block;border:2px solid #41465a;border-radius:12px}
+#dialog{position:absolute;left:5%;right:5%;bottom:8%;background:#10131def;border:2px solid var(--gold);border-radius:12px;padding:14px;text-align:center}
+#dialog small{display:block;color:var(--gold);margin-bottom:5px}
+.controls{display:flex;justify-content:space-between;gap:12px;margin-top:15px;flex-wrap:wrap}
+.pad,.attacks{display:flex;gap:8px;flex-wrap:wrap}
+.ctrl{min-width:55px;min-height:48px;background:#33394b;color:white;touch-action:none}
+.attack{background:#a82f39}
+.help{color:#c5c9d4;font-size:13px;line-height:1.5}
+.final{min-height:350px;display:grid;place-items:center;text-align:center;background:radial-gradient(circle,#57323b,#151824);border-radius:14px;padding:25px}
+.winner{font-size:45px;font-weight:1000;color:var(--gold)}
+.resultAvatar{font-size:90px}
+footer{text-align:center;color:#777f91;padding:12px}
+@media(max-width:700px){
+.hero{grid-template-columns:1fr}
+.heroArt{height:150px}
+.heroArt canvas{max-height:150px}
+.hud{grid-template-columns:1fr 1fr}
+.round{grid-column:1/-1;text-align:center}
+.controls{flex-direction:column}
+.pad,.attacks{justify-content:center}
+.ctrl{flex:1}
+.winner{font-size:32px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<div class="logo">🥊 YURI <span>KOMBAT</span></div>
+<div>LUTA 2D • SEM PODERES</div>
+</header>
+<main>
+
+<section id="home" class="screen active">
+<div class="hero">
+<div>
+<h1>YURI<br>KOMBAT</h1>
+<p>Uma disputa de amigos no quarto das lives! Escolha seu lutador e vença o confronto.</p>
+<div class="actions">
+<button id="play">JOGAR</button>
+<button class="secondary" id="how">COMO JOGAR</button>
+<button class="secondary" id="credits">CRÉDITOS</button>
+</div>
+<p class="help">Primeira luta: Yuri22 contra Dona.</p>
+</div>
+<div class="heroArt">
+<canvas id="cover" width="420" height="300"></canvas>
+</div>
+</div>
+</section>
+
+<section id="instructions" class="screen">
+<h2 class="sectionTitle">Como jogar</h2>
+<p>Derrote o adversário antes que sua vida acabe.</p>
+<div class="roster">
+<div class="fighter"><div class="avatar">➡️</div><b>D</b><small>Avançar</small></div>
+<div class="fighter"><div class="avatar">⬅️</div><b>A</b><small>Recuar</small></div>
+<div class="fighter"><div class="avatar">⬆️</div><b>W</b><small>Pular</small></div>
+<div class="fighter"><div class="avatar">⬇️</div><b>S</b><small>Abaixar</small></div>
+<div class="fighter"><div class="avatar">👊</div><b>T</b><small>Soco</small></div>
+<div class="fighter"><div class="avatar">🦶</div><b>F</b><small>Chute</small></div>
+</div>
+<p class="help">Segure A ou D para caminhar continuamente. No celular, use os botões na tela.</p>
+<button id="backHome1">VOLTAR</button>
+</section>
+
+<section id="creditsScreen" class="screen">
+<div class="final">
+<div>
+<h2 class="sectionTitle">CRÉDITOS</h2>
+<p>Jogo criado por</p>
+<div class="winner">Micael_ax151</div>
+<button id="backHome2">VOLTAR</button>
+</div>
+</div>
+</section>
+
+<section id="select" class="screen">
+<h2 class="sectionTitle">Escolha seus lutadores</h2>
+<p id="selectInfo">Primeira luta obrigatória: Yuri22 contra Dona.</p>
+
+<div class="pickLabel">SEU PERSONAGEM</div>
+<div id="roster" class="roster"></div>
+
+<div class="pickLabel">ESCOLHA O OPONENTE</div>
+<div id="opponentRoster" class="roster"></div>
+
+<div class="settings">
+<label for="difficulty">Dificuldade:</label>
+<select id="difficulty">
+<option value="easy">Fácil</option>
+<option value="medium" selected>Médio</option>
+<option value="hard">Difícil</option>
+</select>
+<span class="help">Fácil: lento • Médio: equilibrado • Difícil: rápido e forte</span>
+</div>
+
+<div class="row">
+<span class="help" id="chosen"></span>
+<button id="startFight">COMEÇAR LUTA</button>
+</div>
+</section>
+
+<section id="fight" class="screen">
+<div class="hud">
+<div>
+<div class="hudName" id="pName"></div>
+<div class="health"><div id="pBar"></div></div>
+</div>
+<div class="round">ROUND 1</div>
+<div>
+<div class="hudName" id="eName" style="text-align:right"></div>
+<div class="health enemy"><div id="eBar"></div></div>
+</div>
+</div>
+
+<div class="arenaWrap">
+<canvas id="arena" width="960" height="500"></canvas>
+<div id="dialog">
+<small>YURI KOMBAT</small>
+Que comece a luta!
+</div>
+</div>
+
+<div class="controls">
+<div class="pad">
+<button class="ctrl" data-key="a">A ◀</button>
+<button class="ctrl" data-key="w">W ▲</button>
+<button class="ctrl" data-key="s">S ▼</button>
+<button class="ctrl" data-key="d">D ▶</button>
+</div>
+<div class="attacks">
+<button class="ctrl attack" data-key="t">T • SOCO</button>
+<button class="ctrl attack" data-key="f">F • CHUTE</button>
+</div>
+</div>
+
+<div class="row" style="margin-top:12px">
+<span class="help">A/D andar • W pular • S abaixar • T soco • F chute</span>
+<button class="secondary" id="quitFight">SAIR</button>
+</div>
+</section>
+
+<section id="result" class="screen">
+<div class="final">
+<div>
+<div class="resultAvatar" id="winnerAvatar">🏆</div>
+<div class="winner" id="winnerName"></div>
+<p id="resultText"></p>
+<div class="actions">
+<button id="again">JOGAR NOVAMENTE</button>
+<button class="secondary" id="toHome">INÍCIO</button>
+</div>
+</div>
+</div>
+</section>
+
+</main>
+<footer>YURI KOMBAT • Micael_ax151</footer>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+
+const chars=[
+{id:'yuri',name:'Yuri22',emoji:'🧑🏻‍💻',color:'#3e91c9',desc:'Anfitrião das lives'},
+{id:'dona',name:'Dona',emoji:'🧔🏽',color:'#b77a4b',desc:'Primeiro desafiante'},
+{id:'joseph',name:'Joseph',emoji:'🧑🏽',color:'#55a87b',desc:'Amigo da turma'},
+{id:'sam',name:'Tio Sam',emoji:'🧓🏻',color:'#a58bd4',desc:'Amigo da turma'}
+];
+
+let unlocked=false;
+let selected='yuri';
+let enemyId='dona';
+let game=null;
+let raf=0;
+let keys={};
+let lastTime=0;
+let difficulty='medium';
+
+const emojis=['🐉','🦊','🤖','👾','🐸','🦁','🐼','🦖','👻','🐵','🦄','🐙'];
+const cardEmoji=Object.fromEntries(chars.map(ch=>[
+ch.id,emojis[Math.floor(Math.random()*emojis.length)]
+]));
+
+function screen(id){
+document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+$(id).classList.add('active');
+}
+
+function drawFighter(ctx,x,y,scale,color,face,pose){
+ctx.save();
+ctx.translate(x,y);
+ctx.scale(scale,scale);
+
+ctx.fillStyle='#0007';
+ctx.beginPath();
+ctx.ellipse(0,4,35,9,0,0,Math.PI*2);
+ctx.fill();
+
+let crouch=pose==='crouch'?12:0;
+
+ctx.strokeStyle='#202331';
+ctx.lineWidth=13;
+ctx.lineCap='round';
+
+ctx.beginPath();
+ctx.moveTo(-9,-35+crouch);
+ctx.lineTo(-15,-7);
+ctx.lineTo(-22,-3);
+ctx.stroke();
+
+ctx.beginPath();
+ctx.moveTo(9,-35+crouch);
+ctx.lineTo(pose==='kick'?34:15,-7);
+ctx.lineTo(pose==='kick'?46:22,-3);
+ctx.stroke();
+
+ctx.fillStyle=color;
+ctx.strokeStyle='#171923';
+ctx.lineWidth=3;
+ctx.beginPath();
+ctx.roundRect(-23,-88+crouch,46,55,10);
+ctx.fill();
+ctx.stroke();
+
+ctx.strokeStyle=color;
+ctx.lineWidth=13;
+
+let reach=pose==='punch'?42:23;
+
+ctx.beginPath();
+ctx.moveTo(-18,-78+crouch);
+ctx.lineTo(-reach,-57+crouch);
+ctx.stroke();
+
+ctx.beginPath();
+ctx.moveTo(18,-78+crouch);
+ctx.lineTo(pose==='punch'?reach+12:reach,-58+crouch);
+ctx.stroke();
+
+ctx.fillStyle='#e0ad87';
+ctx.beginPath();
+ctx.arc(pose==='punch'?reach+12:reach,-58+crouch,9,0,Math.PI*2);
+ctx.fill();
+
+ctx.fillStyle='#d7a47e';
+ctx.beginPath();
+ctx.arc(0,-105+crouch,22,0,Math.PI*2);
+ctx.fill();
+
+ctx.strokeStyle='#171923';
+ctx.lineWidth=2;
+ctx.stroke();
+
+ctx.fillStyle='#222';
+ctx.fillRect(-19,-115+crouch,38,8);
+
+ctx.fillStyle='#171923';
+ctx.beginPath();
+ctx.arc(7,-106+crouch,2.5,0,Math.PI*2);
+ctx.fill();
+
+ctx.restore();
+}
+
+function drawCover(){
+const c=$('cover');
+const ctx=c.getContext('2d');
+
+ctx.fillStyle='#25283a';
+ctx.fillRect(0,0,420,300);
+
+ctx.fillStyle='#393c51';
+ctx.fillRect(18,18,384,175);
+
+ctx.fillStyle='#171a27';
+ctx.fillRect(35,35,120,78);
+
+ctx.fillStyle='#58a5c9';
+ctx.fillRect(42,42,106,62);
+
+ctx.fillStyle='#d8d9e0';
+ctx.font='bold 13px Arial';
+ctx.fillText('LIVE • ON AIR',55,59);
+
+ctx.fillStyle='#54433e';
+ctx.fillRect(0,193,420,107);
+
+drawFighter(ctx,175,258,1.05,'#3e91c9',1,'idle');
+drawFighter(ctx,260,258,.88,'#b77a4b',-1,'idle');
+
+ctx.fillStyle='#f4c15d';
+ctx.font='bold 14px Arial';
+ctx.fillText('QUARTO DA LIVE',145,25);
+}
+
+function buildRoster(){
+function cards(rootId,chosenId,onChoose){
+const root=$(rootId);
+root.innerHTML='';
+
+chars.forEach(ch=>{
+const locked=ch.id!=='yuri'&&!unlocked;
+const same=rootId==='opponentRoster'&&ch.id===selected;
+
+const el=document.createElement('div');
+
+el.className='fighter'+
+(chosenId===ch.id?' selected':'')+
+(locked||same?' locked':'');
+
+el.innerHTML=`
+<div class="avatar">${cardEmoji[ch.id]}</div>
+<b>${ch.name}</b>
+<small>${locked?'🔒 Bloqueado':same?'Escolha outro lutador':ch.desc}</small>`;
+
+el.onclick=()=>{
+if(locked||same)return;
+onChoose(ch.id);
+buildRoster();
+};
+
+root.appendChild(el);
+});
+}
+
+cards('roster',selected,id=>selected=id);
+cards('opponentRoster',enemyId,id=>enemyId=id);
+
+$('chosen').textContent=
+'Você: '+chars.find(c=>c.id===selected).name+
+' • Oponente: '+chars.find(c=>c.id===enemyId).name;
+
+$('difficulty').value=difficulty;
+}
+
+function begin(){
+if(!unlocked){
+selected='yuri';
+enemyId='dona';
+}
+
+difficulty=$('difficulty').value;
+keys={};
+
+game={
+p:{x:245,y:410,hp:100,vy:0,pose:'idle',attack:0,hit:false,stun:0},
+e:{x:710,y:410,hp:100,vy:0,pose:'idle',attack:0,hit:false,stun:0},
+ended:false,
+dialog:true,
+dialogTimer:2.5,
+enemyThink:.35
+};
+
+$('pName').textContent=chars.find(c=>c.id===selected).name.toUpperCase();
+$('eName').textContent=chars.find(c=>c.id===enemyId).name.toUpperCase();
+
+$('dialog').innerHTML=
+'<small>'+chars.find(c=>c.id===selected).name.toUpperCase()+
+'</small>Que comece a luta!';
+
+$('dialog').style.display='block';
+
+screen('fight');
+lastTime=0;
+cancelAnimationFrame(raf);
+raf=requestAnimationFrame(loop);
+}
+
+function action(k){
+if(!game||game.ended)return;
+
+const p=game.p;
+
+if(k==='w'&&p.y>=410){
+p.vy=-390;
+p.pose='jump';
+}
+
+if(k==='s')p.pose='crouch';
+
+if(k==='t'||k==='f'){
+if(p.attack<=0){
+p.pose=k==='t'?'punch':'kick';
+p.attack=k==='t'?.32:.48;
+p.hit=false;
+}
+}
+}
+
+function keyDown(k){
+k=k.toLowerCase();
+if(!keys[k]){
+keys[k]=true;
+action(k);
+}
+}
+
+function keyUp(k){
+k=k.toLowerCase();
+keys[k]=false;
+
+if(game&&['a','d'].includes(k)&&!keys.a&&!keys.d&&game.p.pose==='walk'){
+game.p.pose='idle';
+}
+
+if(game&&k==='s'&&game.p.pose==='crouch'){
+game.p.pose='idle';
+}
+}
+
+window.addEventListener('keydown',e=>{
+if(['a','d','w','s','t','f'].includes(e.key.toLowerCase())){
+e.preventDefault();
+keyDown(e.key);
+}
+});
+
+window.addEventListener('keyup',e=>keyUp(e.key));
+
+document.querySelectorAll('[data-key]').forEach(btn=>{
+const k=btn.dataset.key;
+
+btn.addEventListener('pointerdown',e=>{
+e.preventDefault();
+btn.setPointerCapture(e.pointerId);
+keyDown(k);
+});
+
+btn.addEventListener('pointerup',()=>keyUp(k));
+btn.addEventListener('pointercancel',()=>keyUp(k));
+});
+
+function hit(attacker,target,damage,range){
+if(attacker.attack>0&&!attacker.hit&&attacker.attack<.23){
+const dist=Math.abs(target.x-attacker.x);
+
+if(dist<range&&target.hp>0){
+target.hp=Math.max(0,target.hp-damage);
+target.stun=.18;
+target.pose='hurt';
+attacker.hit=true;
+}
+}
+}
+
+function update(dt){
+const g=game,p=g.p,e=g.e;
+
+if(g.dialog){
+g.dialogTimer-=dt;
+if(g.dialogTimer<=0){
+g.dialog=false;
+$('dialog').style.display='none';
+}
+return;
+}
+
+// MOVIMENTAÇÃO CONTÍNUA DO JOGADOR
+if(p.stun<=0&&p.attack<=0){
+let move=(keys.d?1:0)-(keys.a?1:0);
+
+if(move){
+p.x+=move*260*dt;
+p.pose='walk';
+}else if(p.pose==='walk'){
+p.pose=keys.s?'crouch':'idle';
+}
+
+if(keys.s&&p.vy===0&&p.attack<=0){
+p.pose='crouch';
+}
+}
+
+p.face=e.x>=p.x?1:-1;
+e.face=p.x>=e.x?1:-1;
+
+// GRAVIDADE
+[p,e].forEach(f=>{
+f.vy+=950*dt;
+f.y+=f.vy*dt;
+
+if(f.y>410){
+f.y=410;
+f.vy=0;
+if(f.pose==='jump')f.pose='idle';
+}
+});
+
+// ATAQUES
+if(p.attack>0){
+p.attack-=dt;
+if(p.attack<=0)p.pose='idle';
+else hit(p,e,p.pose==='punch'?8:13,p.pose==='punch'?105:125);
+}
+
+if(e.attack>0){
+e.attack-=dt;
+if(e.attack<=0)e.pose='idle';
+else hit(e,p,e.damage||(e.pose==='punch'?6:10),e.pose==='punch'?100:118);
+}
+
+if(p.stun>0)p.stun-=dt;
+if(e.stun>0)e.stun-=dt;
+
+// INTELIGÊNCIA ARTIFICIAL
+const cfg={
+easy:{think:.95,speed:105,chance:.42,damage:4,range:118},
+medium:{think:.62,speed:155,chance:.62,damage:7,range:126},
+hard:{think:.38,speed:205,chance:.80,damage:10,range:136}
+}[difficulty];
+
+g.enemyThink-=dt;
+
+const dx=p.x-e.x;
+const dist=Math.abs(dx);
+const direction=Math.sign(dx)||-1;
+
+if(e.stun<=0&&e.attack<=0){
+
+if(dist>cfg.range){
+e.x+=direction*cfg.speed*dt;
+e.pose='walk';
+}else{
+e.pose='idle';
+
+if(g.enemyThink<=0){
+if(Math.random()<cfg.chance){
+e.pose=Math.random()<.55?'punch':'kick';
+e.attack=e.pose==='punch'?.38:.52;
+e.hit=false;
+e.damage=cfg.damage;
+}
+g.enemyThink=cfg.think;
+}
+}
+}
+
+// IMPEDIR SOBREPOSIÇÃO
+if(Math.abs(p.x-e.x)<48){
+const mid=(p.x+e.x)/2;
+p.x=mid+(p.x<e.x?-25:25);
+e.x=mid+(e.x<p.x?-25:25);
+}
+
+p.x=Math.max(55,Math.min(905,p.x));
+e.x=Math.max(55,Math.min(905,e.x));
+
+$('pBar').style.width=p.hp+'%';
+$('eBar').style.width=e.hp+'%';
+
+if(e.hp<=0||p.hp<=0){
+g.ended=true;
+g.winner=e.hp<=0?'p':'e';
+setTimeout(()=>finish(g.winner),450);
+}
+}
+
+function render(){
+const c=$('arena');
+const ctx=c.getContext('2d');
+const w=c.width,h=c.height;
+
+ctx.clearRect(0,0,w,h);
+
+const grad=ctx.createLinearGradient(0,0,0,h);
+grad.addColorStop(0,'#20283b');
+grad.addColorStop(.72,'#3a2d37');
+grad.addColorStop(1,'#171923');
+
+ctx.fillStyle=grad;
+ctx.fillRect(0,0,w,h);
+
+// PAREDE
+ctx.fillStyle='#151a29';
+ctx.fillRect(0,0,w,305);
+
+for(let i=0;i<5;i++){
+ctx.fillStyle=i%2?'#30364a':'#282e40';
+ctx.fillRect(35+i*185,35,150,115);
+ctx.strokeStyle='#596078';
+ctx.lineWidth=3;
+ctx.strokeRect(35+i*185,35,150,115);
+}
+
+// MONITORES
+ctx.fillStyle='#8fc3df';
+ctx.fillRect(58,56,104,78);
+
+ctx.fillStyle='#c3a6d4';
+ctx.fillRect(244,56,104,78);
+
+ctx.fillStyle='#f4c15d';
+ctx.font='bold 18px Arial';
+ctx.fillText('LIVE ROOM',w/2-55,24);
+
+// MESA
+ctx.fillStyle='#594238';
+ctx.fillRect(0,326,w,18);
+
+ctx.fillStyle='#121722';
+ctx.fillRect(380,245,200,65);
+
+ctx.fillStyle='#557e9a';
+ctx.fillRect(390,252,180,48);
+
+// CHÃO
+ctx.fillStyle='#262331';
+ctx.fillRect(0,365,w,135);
+
+for(let i=0;i<12;i++){
+ctx.strokeStyle='#51404a';
+ctx.lineWidth=2;
+ctx.beginPath();
+ctx.moveTo(i*90,365);
+ctx.lineTo(i*90-35,500);
+ctx.stroke();
+}
+
+const p=game.p,e=game.e;
+const pc=chars.find(c=>c.id===selected);
+const ec=chars.find(c=>c.id===enemyId);
+
+ctx.save();
+ctx.translate(p.x,0);
+ctx.scale(p.face,1);
+drawFighter(ctx,0,p.y,1.2,pc.color,1,p.pose);
+ctx.restore();
+
+ctx.save();
+ctx.translate(e.x,0);
+ctx.scale(e.face,1);
+drawFighter(ctx,0,e.y,1.2,ec.color,-1,e.pose);
+ctx.restore();
+
+ctx.fillStyle='#ffffffaa';
+ctx.font='bold 14px Arial';
+ctx.textAlign='center';
+ctx.fillText(pc.name,p.x,p.y-145);
+ctx.fillText(ec.name,e.x,e.y-145);
+ctx.textAlign='left';
+}
+
+function loop(ts){
+if(!game)return;
+
+let dt=lastTime?(ts-lastTime)/1000:0;
+lastTime=ts;
+dt=Math.min(dt,.035);
+
+update(dt);
+render();
+
+if(!game.ended){
+raf=requestAnimationFrame(loop);
+}
+}
+
+function finish(who){
+const ch=chars.find(c=>c.id===(who==='p'?selected:enemyId));
+
+$('winnerAvatar').textContent=ch.emoji;
+$('winnerName').textContent=ch.name.toUpperCase()+' VENCEU!';
+
+if(who==='p'){
+$('resultText').textContent=unlocked?
+'Vitória! Você venceu o confronto.':
+'Primeira vitória! Joseph e Tio Sam foram desbloqueados!';
+
+if(!unlocked)unlocked=true;
+
+}else{
+$('resultText').textContent='O adversário venceu desta vez. Tente novamente!';
+}
+
+$('again').textContent=who==='p'?'PRÓXIMA LUTA':'TENTAR NOVAMENTE';
+
+screen('result');
+}
+
+// BOTÕES
+$('play').onclick=()=>{
+selected='yuri';
+enemyId='dona';
+
+buildRoster();
+
+$('selectInfo').textContent=unlocked?
+'Escolha seu personagem, oponente e dificuldade.':
+'Primeira luta obrigatória: Yuri22 contra Dona.';
+
+screen('select');
+};
+
+$('how').onclick=()=>screen('instructions');
+$('credits').onclick=()=>screen('creditsScreen');
+
+$('backHome1').onclick=$('backHome2').onclick=()=>screen('home');
+
+$('startFight').onclick=()=>{
+if(!unlocked){
+selected='yuri';
+enemyId='dona';
+}else if(selected===enemyId){
+$('selectInfo').textContent='Escolha dois personagens diferentes.';
+return;
+}
+
+begin();
+};
+
+$('quitFight').onclick=()=>{
+cancelAnimationFrame(raf);
+game=null;
+screen('select');
+buildRoster();
+};
+
+$('again').onclick=()=>{
+if(!unlocked){
+selected='yuri';
+enemyId='dona';
+}
+buildRoster();
+screen('select');
+};
+
+$('toHome').onclick=()=>{
+game=null;
+screen('home');
+};
+
+$('difficulty').addEventListener('change',e=>{
+difficulty=e.target.value;
+});
+
+drawCover();
+
+})();
+</script>
+</body>
+</html>
