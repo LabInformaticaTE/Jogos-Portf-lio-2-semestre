@@ -1,0 +1,590 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mãe Me Busca 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#101820;color:white;font-family:Arial}
+canvas{display:block}
+#hud{position:fixed;top:12px;left:12px;z-index:2;background:#101820dd;padding:13px;border:1px solid #ffffff33;border-radius:12px;font-size:13px;line-height:1.8}
+#msg{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#101820e8;padding:13px 20px;border-radius:10px;z-index:3;text-align:center;width:max-content;max-width:90%;font-size:14px}
+#menu{position:fixed;inset:0;background:linear-gradient(#07111ce8,#101820f5);z-index:10;display:flex;align-items:center;justify-content:center;text-align:center}
+#menu h1{font-size:clamp(35px,8vw,65px);color:#f04455;text-shadow:0 0 25px red}
+button{background:#c52d43;color:white;border:0;padding:13px 19px;border-radius:9px;font-weight:bold;margin:4px;cursor:pointer}
+#cross{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:23px;pointer-events:none;text-shadow:0 0 5px black}
+#mobile{position:fixed;bottom:15px;right:10px;display:grid;grid-template-columns:repeat(3,52px);gap:5px;z-index:4}
+#mobile button{padding:12px 0;background:#14263bdd;touch-action:none}
+#actions{position:fixed;bottom:15px;left:10px;z-index:4}
+#actions button{width:62px;height:62px;border-radius:50%;font-size:11px;padding:3px}
+</style>
+</head>
+<body>
+
+<div id="hud">
+<b>👻 MÃE ME BUSCA</b><br>
+<span id="mission">Missão: Fale com Marcos</span><br>
+<span id="items">Chave: Não | Pedras: 0</span><br>
+<span id="points">Pontos: 0</span><br>
+<span id="status">❤️ SAUDÁVEL</span>
+</div>
+
+<div id="cross">+</div>
+<div id="msg">Encontre Marcos!</div>
+
+<div id="actions">
+<button onclick="interact()">E<br>INTERAGIR</button>
+<button onclick="throwStone()">F<br>PEDRA</button>
+</div>
+
+<div id="mobile">
+<span></span><button data-key="w">▲</button><span></span>
+<button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button>
+<span></span><button data-key="shift" style="grid-column:2">CORRER</button>
+</div>
+
+<div id="menu">
+<div>
+<h1>👻 MÃE ME BUSCA</h1>
+<h2>FIRST PERSON 3D</h2>
+<p>Encontre sua mãe e fuja de Josué!</p>
+<button onclick="start()">JOGAR</button>
+<p>WASD: andar | SHIFT: correr</p>
+<p>Mouse: olhar | E: interagir | F: pedra</p>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x91aab9);
+scene.fog=new THREE.Fog(0x91aab9,35,120);
+
+const camera=new THREE.PerspectiveCamera(85,innerWidth/innerHeight,.1,250);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.1;
+document.body.appendChild(renderer.domElement);
+
+addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+
+scene.add(new THREE.HemisphereLight(0xdceeff,0x39452d,2));
+const sun=new THREE.DirectionalLight(0xffd9ad,3);
+sun.position.set(-25,45,20);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-70;
+sun.shadow.camera.right=70;
+sun.shadow.camera.top=70;
+sun.shadow.camera.bottom=-70;
+scene.add(sun);
+
+const material=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const grass=material(0x496c42);
+const road=material(0x30343a);
+const sidewalk=material(0xaaa69a);
+const dark=material(0x171b21);
+const skin=material(0xd9a486);
+const blue=material(0x1675c7);
+const red=material(0x912b3a);
+const yellow=material(0xffcf39);
+
+function box(x,y,z,w,h,d,m){
+ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+ o.position.set(x,y,z);
+ o.castShadow=true;
+ o.receiveShadow=true;
+ scene.add(o);
+ return o;
+}
+
+function cylinder(x,y,z,r,h,m){
+ const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,10),m);
+ o.position.set(x,y,z);
+ scene.add(o);
+ return o;
+}
+
+// MUNDO
+box(0,-.6,0,140,1.2,140,grass);
+box(0,.02,0,15,.08,140,road);
+box(0,.02,0,140,.08,15,road);
+box(-9,.08,0,3,.16,140,sidewalk);
+box(9,.08,0,3,.16,140,sidewalk);
+box(0,.08,-9,140,.16,3,sidewalk);
+box(0,.08,9,140,.16,3,sidewalk);
+
+for(let z=-65;z<65;z+=9)box(0,.08,z,.15,.02,4,yellow);
+for(let x=-65;x<65;x+=9)box(x,.08,0,4,.02,.15,yellow);
+
+// CASAS
+function house(x,z,color){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(12,6,10),material(color));
+ body.position.y=3;
+ body.castShadow=true;
+ g.add(body);
+
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(9,4,4),material(0x71333a));
+ roof.position.y=8;
+ roof.rotation.y=Math.PI/4;
+ g.add(roof);
+
+ const door=new THREE.Mesh(new THREE.BoxGeometry(1.6,3,.15),dark);
+ door.position.set(0,1.5,5.08);
+ g.add(door);
+
+ for(const xx of [-3.5,3.5]){
+  const win=new THREE.Mesh(new THREE.BoxGeometry(2,1.8,.15),material(0x8bcbdc,.3));
+  win.position.set(xx,3.8,5.08);
+  g.add(win);
+ }
+
+ g.position.set(x,0,z);
+ scene.add(g);
+}
+
+house(-24,-24,0xc6aa86);
+house(25,-24,0xb9b4a4);
+house(-24,25,0xa4a69b);
+house(25,25,0xc49a83);
+house(-46,0,0xa6a9a9);
+house(46,0,0xc6ad8d);
+
+// ÁRVORES
+function tree(x,z){
+ cylinder(x,1.5,z,.35,3,material(0x65432a));
+ const top=new THREE.Mesh(new THREE.SphereGeometry(2.3,12,10),material(0x315d37));
+ top.position.set(x,4,z);
+ top.castShadow=true;
+ scene.add(top);
+}
+
+for(let i=0;i<60;i++){
+ const x=THREE.MathUtils.randFloat(-60,60);
+ const z=THREE.MathUtils.randFloat(-60,60);
+ if(Math.abs(x)<14||Math.abs(z)<14)continue;
+ tree(x,z);
+}
+
+// POSTES
+for(let z=-35;z<=35;z+=18){
+ cylinder(-11,3,z,.09,6,dark);
+ box(-11,6,z,.7,.12,.7,yellow);
+ cylinder(11,3,z,.09,6,dark);
+ box(11,6,z,.7,.12,.7,yellow);
+}
+
+// BURACO
+const hole=new THREE.Mesh(new THREE.CylinderGeometry(3.5,3.5,.4,32),dark);
+hole.position.set(-4,.02,17);
+scene.add(hole);
+
+const rim=new THREE.Mesh(new THREE.TorusGeometry(3.5,.18,8,32),sidewalk);
+rim.rotation.x=Math.PI/2;
+rim.position.set(-4,.2,17);
+scene.add(rim);
+
+// PORTÃO
+const gate=box(36,2.5,0,1,4.5,5,red);
+for(let z=-8;z<=8;z+=2)box(36,2,z,.2,4,.2,dark);
+
+// PERSONAGENS
+function person(shirt){
+ const g=new THREE.Group();
+
+ const torso=new THREE.Mesh(new THREE.BoxGeometry(.85,1.3,.48),shirt);
+ torso.position.y=1.65;
+ g.add(torso);
+
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),skin);
+ head.position.y=2.65;
+ g.add(head);
+
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.35,16,10,0,Math.PI*2,0,Math.PI*.55),dark);
+ hair.position.y=2.83;
+ g.add(hair);
+
+ for(const side of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(.25,.95,.27),shirt);
+  arm.position.set(side*.59,1.65,0);
+  g.add(arm);
+
+  const leg=new THREE.Mesh(new THREE.BoxGeometry(.3,.85,.35),dark);
+  leg.position.set(side*.23,.55,0);
+  g.add(leg);
+ }
+
+ scene.add(g);
+ return g;
+}
+
+const player=person(blue);
+const marcos=person(material(0x2976a9));
+const mae=person(material(0xd6c8bc));
+const josue=person(material(0x791d30));
+
+marcos.position.set(-25,0,-22);
+mae.position.set(44,0,43);
+josue.position.set(28,0,-30);
+
+// ITENS
+function item(x,z,type){
+ const m=type==="Chave"?
+ new THREE.Mesh(new THREE.TorusGeometry(.35,.1,8,20),yellow):
+ new THREE.Mesh(new THREE.DodecahedronGeometry(.4),material(0x999da6));
+
+ m.position.set(x,.8,z);
+ scene.add(m);
+ return {mesh:m,type,got:false};
+}
+
+let items=[
+ item(20,15,"Chave"),
+ item(-10,18,"Pedra"),
+ item(30,35,"Pedra")
+];
+
+let keys={};
+let mission=1,points=0,stones=0;
+let hasKey=false,gateOpen=false,worldUnlocked=false;
+let running=false,falling=false,fallTime=0;
+let stun=0,walk=0;
+let yaw=0,pitch=0;
+let last=performance.now();
+
+function message(t){
+ document.getElementById("msg").textContent=t;
+}
+
+function hud(){
+ document.getElementById("mission").textContent=
+ mission===1?"Missão: Fale com Marcos":"Missão: Encontre sua mãe";
+
+ document.getElementById("items").textContent=
+ "Chave: "+(hasKey?"Sim":"Não")+" | Pedras: "+stones;
+
+ document.getElementById("points").textContent="Pontos: "+points;
+}
+
+function dist(a,b){
+ return Math.hypot(a.x-b.x,a.z-b.z);
+}
+
+function start(){
+ player.position.set(0,0,0);
+ player.scale.set(1,1,1);
+ player.visible=false;
+
+ marcos.position.set(-25,0,-22);
+ mae.position.set(44,0,43);
+ josue.position.set(28,0,-30);
+
+ items.forEach(o=>scene.remove(o.mesh));
+ items=[
+  item(20,15,"Chave"),
+  item(-10,18,"Pedra"),
+  item(30,35,"Pedra")
+ ];
+
+ mission=1;
+ points=0;
+ stones=0;
+ hasKey=false;
+ gateOpen=false;
+ worldUnlocked=false;
+ stun=0;
+ falling=false;
+ fallTime=0;
+ yaw=0;
+ pitch=0;
+ gate.visible=true;
+ running=true;
+
+ hud();
+ message("Luís: Preciso encontrar Marcos!");
+ document.getElementById("menu").style.display="none";
+ last=performance.now();
+}
+
+function interact(){
+ if(!running||falling)return;
+
+ const p=player.position;
+
+ if(mission===1&&dist(p,marcos.position)<5){
+  mission=2;
+  worldUnlocked=true;
+  points+=100;
+  message("MARCOS: Sua mãe está no final da vila! CUIDADO COM JOSUÉ!");
+  hud();
+  return;
+ }
+
+ if(worldUnlocked){
+  for(const o of items){
+   if(!o.got&&dist(p,o.mesh.position)<4){
+    o.got=true;
+    scene.remove(o.mesh);
+
+    if(o.type==="Chave"){
+     hasKey=true;
+     points+=50;
+     message("Você encontrou a chave!");
+    }else{
+     stones++;
+     points+=20;
+     message("Você pegou uma pedra!");
+    }
+
+    hud();
+    return;
+   }
+  }
+ }
+
+ if(worldUnlocked&&dist(p,{x:36,z:0})<6){
+  if(hasKey){
+   gateOpen=true;
+   gate.visible=false;
+   points+=100;
+   message("PORTÃO ABERTO! CORRA!");
+  }else{
+   message("Portão trancado! Procure a chave!");
+  }
+
+  hud();
+  return;
+ }
+
+ if(mission===2&&dist(p,mae.position)<5){
+  if(!gateOpen){
+   message("Abra o portão primeiro!");
+   return;
+  }
+
+  finish(true);
+ }
+}
+
+function throwStone(){
+ if(!running||stones<=0||!worldUnlocked||falling)return;
+
+ stones--;
+ stun=4;
+ points+=10;
+ message("Você jogou uma pedra! Josué está distraído!");
+ hud();
+}
+
+function finish(win){
+ running=false;
+
+ document.getElementById("menu").style.display="flex";
+
+ document.getElementById("menu").innerHTML=`
+ <div>
+ <h1>${win?"❤️ VOCÊ ENCONTROU A MÃE!":"💀 GAME OVER!"}</h1>
+ <p>${win?"Você conseguiu fugir de Josué!":"Luís não conseguiu escapar."}</p>
+ <h2>Pontos: ${points}</h2>
+ <button onclick="location.reload()">JOGAR NOVAMENTE</button>
+ </div>`;
+}
+
+// CONTROLE DO MOUSE
+let mouseLocked=false;
+
+renderer.domElement.addEventListener("click",()=>{
+ if(running&&!mouseLocked)renderer.domElement.requestPointerLock?.();
+});
+
+document.addEventListener("pointerlockchange",()=>{
+ mouseLocked=document.pointerLockElement===renderer.domElement;
+});
+
+document.addEventListener("mousemove",e=>{
+ if(!mouseLocked||!running)return;
+
+ yaw-=e.movementX*.0025;
+ pitch-=e.movementY*.002;
+ pitch=THREE.MathUtils.clamp(pitch,-1.2,1.2);
+});
+
+// MOVIMENTO
+function update(dt){
+ if(!running)return;
+
+ if(falling){
+  fallTime+=dt;
+  camera.position.y-=dt*3;
+
+  if(fallTime>3)finish(false);
+  return;
+ }
+
+ const moving=keys.w||keys.s||keys.a||keys.d||
+ keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright;
+
+ let dx=0,dz=0;
+
+ // CONTROLES CORRIGIDOS
+ if(keys.w||keys.arrowup)dz+=1;
+ if(keys.s||keys.arrowdown)dz-=1;
+ if(keys.a||keys.arrowleft)dx-=1;
+ if(keys.d||keys.arrowright)dx+=1;
+
+ const len=Math.hypot(dx,dz);
+
+ if(len){
+  dx/=len;
+  dz/=len;
+
+  const speed=keys.shift?9:5;
+
+  const forwardX=-Math.sin(yaw);
+  const forwardZ=-Math.cos(yaw);
+  const rightX=Math.cos(yaw);
+  const rightZ=-Math.sin(yaw);
+
+  const vx=(forwardX*dz+rightX*dx)*speed*dt;
+  const vz=(forwardZ*dz+rightZ*dx)*speed*dt;
+
+  const nx=player.position.x+vx;
+  const nz=player.position.z+vz;
+
+  if(Math.hypot(nx+4,nz-17)<3.5){
+   player.position.set(nx,0,nz);
+   falling=true;
+   fallTime=0;
+   message("AAAAAAH! LUÍS CAIU NO BURACO!");
+   return;
+  }
+
+  const blocked=worldUnlocked&&!gateOpen&&
+  Math.abs(nx-36)<2.5&&Math.abs(nz)<5;
+
+  if(!blocked){
+   player.position.x=THREE.MathUtils.clamp(nx,-62,62);
+   player.position.z=THREE.MathUtils.clamp(nz,-62,62);
+  }
+
+  walk+=dt*(keys.shift?15:10);
+ }
+
+ if(worldUnlocked){
+  if(stun>0){
+   stun-=dt;
+  }else{
+   const d=dist(player.position,josue.position);
+
+   if(d>1){
+    const dx=(player.position.x-josue.position.x)/d;
+    const dz=(player.position.z-josue.position.z)/d;
+
+    josue.position.x+=dx*2.6*dt;
+    josue.position.z+=dz*2.6*dt;
+    josue.rotation.y=Math.atan2(dx,dz);
+   }
+
+   if(d<1.5)finish(false);
+  }
+ }
+
+ items.forEach(o=>{
+  if(!o.got){
+   o.mesh.rotation.y+=dt*2;
+   o.mesh.position.y=.8+Math.sin(performance.now()*.003)*.2;
+  }
+ });
+
+ const bob=moving?Math.sin(walk)*.045:0;
+
+ camera.position.set(
+  player.position.x,
+  2.15+bob,
+  player.position.z
+ );
+
+ camera.rotation.order="YXZ";
+ camera.rotation.y=yaw;
+ camera.rotation.x=pitch;
+ camera.rotation.z=0;
+
+ document.getElementById("status").textContent=
+ worldUnlocked?"⚠️ JOSUÉ EST ATRÁS DE VOCÊ":"❤️ SAUDÁVEL";
+}
+
+// TECLADO
+addEventListener("keydown",e=>{
+ const k=e.key.toLowerCase();
+
+ keys[k]=true;
+
+ if(k==="e"&&!e.repeat)interact();
+ if(k==="f"&&!e.repeat)throwStone();
+
+ if(k==="escape"&&running){
+  message("Pressione ESC para liberar o mouse.");
+ }
+});
+
+addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
+
+addEventListener("blur",()=>{
+ keys={};
+});
+
+// BOTÕES MOBILE
+document.querySelectorAll("[data-key]").forEach(b=>{
+ const k=b.dataset.key;
+
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  keys[k]=true;
+ });
+
+ b.addEventListener("pointerup",()=>{
+  keys[k]=false;
+ });
+
+ b.addEventListener("pointerleave",()=>{
+  keys[k]=false;
+ });
+
+ b.addEventListener("pointercancel",()=>{
+  keys[k]=false;
+ });
+});
+
+// LOOP
+function animate(t){
+ requestAnimationFrame(animate);
+
+ const dt=Math.min((t-last)/1000,.04);
+ last=t;
+
+ update(dt);
+ renderer.render(scene,camera);
+}
+
+camera.position.set(0,2.15,0);
+camera.rotation.order="YXZ";
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
+
