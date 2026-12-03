@@ -1,0 +1,2605 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>The Evil House</title>
+<style>
+  :root {
+    --bg-dark: #090a0c;
+    --panel-bg: rgba(16, 18, 22, 0.94);
+    --border-gray: #3a3f47;
+    --text-main: #d8dce3;
+    --text-muted: #8a929e;
+    --blood-red: #b81d24;
+    --blood-bright: #e0242c;
+    --accent-amber: #b38b4d;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: 'Courier New', Courier, monospace;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  #game-wrapper {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    max-width: 1280px;
+    max-height: 720px;
+    aspect-ratio: 16 / 9;
+    background: #050607;
+    border: 2px solid #22252a;
+    box-shadow: 0 0 40px rgba(0,0,0,0.95);
+    overflow: hidden;
+  }
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  .overlay-screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    z-index: 20;
+    padding: 3%;
+  }
+
+  .overlay-screen.active {
+    display: flex;
+  }
+
+  #title-screen {
+    justify-content: space-between;
+    background: linear-gradient(90deg, rgba(8,9,11,0.92) 0%, rgba(8,9,11,0.55) 48%, rgba(8,9,11,0.2) 100%);
+  }
+
+  .title-header {
+    text-align: center;
+    margin-top: 1%;
+    pointer-events: none;
+  }
+
+  .game-title {
+    font-size: clamp(2rem, 5.5vw, 4.4rem);
+    font-weight: 900;
+    color: var(--blood-red);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    margin: 0;
+    text-shadow: 0 0 18px rgba(184, 29, 36, 0.7), 3px 3px 0px #000;
+  }
+
+  .game-subtitle {
+    font-size: clamp(0.75rem, 1.3vw, 1rem);
+    color: var(--text-muted);
+    letter-spacing: 0.25em;
+    margin-top: 4px;
+  }
+
+  .menu-left {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: clamp(230px, 30%, 340px);
+    margin-bottom: 2%;
+  }
+
+  .menu-btn {
+    background: rgba(18, 20, 25, 0.88);
+    border: 1px solid var(--border-gray);
+    border-left: 4px solid var(--blood-red);
+    color: var(--text-main);
+    padding: 10px 14px;
+    font-family: inherit;
+    font-size: clamp(0.8rem, 1.4vw, 1.05rem);
+    font-weight: bold;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .menu-btn:hover:not(:disabled) {
+    background: rgba(184, 29, 36, 0.22);
+    border-color: var(--blood-bright);
+    transform: translateX(6px);
+    color: #fff;
+  }
+
+  .menu-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    border-left-color: #4a4f57;
+  }
+
+  .badge-lock {
+    font-size: 0.72em;
+    background: #23272e;
+    padding: 2px 6px;
+    border-radius: 3px;
+    color: #a0a8b4;
+  }
+
+  .modal-box {
+    background: var(--panel-bg);
+    border: 2px solid var(--border-gray);
+    padding: 20px;
+    max-width: 820px;
+    width: 92%;
+    max-height: 86%;
+    margin: auto;
+    overflow-y: auto;
+    box-shadow: 0 0 30px #000;
+  }
+
+  .modal-title {
+    color: var(--blood-red);
+    font-size: clamp(1.2rem, 2.5vw, 1.8rem);
+    margin: 0 0 12px 0;
+    border-bottom: 1px solid var(--border-gray);
+    padding-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    margin: 12px 0;
+  }
+
+  .card {
+    background: #121418;
+    border: 1px solid #2d323b;
+    padding: 12px;
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .card h4 {
+    margin: 0 0 6px 0;
+    color: var(--accent-amber);
+  }
+
+  #hud-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  #hud-layer.hud-visible {
+    opacity: 1;
+  }
+
+  #hud-layer.hud-visible .interactive-hud {
+    pointer-events: auto;
+  }
+
+  .hud-top-left {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(12, 14, 18, 0.88);
+    border: 1px solid var(--border-gray);
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 45%;
+  }
+
+  .hud-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .key-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .key-pill {
+    background: #1d2128;
+    border: 1px solid #49505c;
+    padding: 3px 8px;
+    font-size: 0.78rem;
+    color: #e6c67c;
+  }
+
+  .hud-top-right {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(12, 14, 18, 0.88);
+    border: 1px solid var(--border-gray);
+    padding: 8px 14px;
+    text-align: right;
+  }
+
+  .collectible-count {
+    font-size: 1.05rem;
+    font-weight: bold;
+    color: #e2e6ed;
+  }
+
+  .hud-bottom {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .inventory-bar {
+    display: flex;
+    gap: 8px;
+    background: rgba(12, 14, 18, 0.94);
+    border: 1px solid var(--border-gray);
+    padding: 8px;
+    flex-wrap: wrap;
+  }
+
+  .inv-slot {
+    background: #181b21;
+    border: 2px solid #353a44;
+    padding: 8px 12px;
+    min-width: 124px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--text-main);
+    font-family: inherit;
+    transition: border-color 0.12s, background 0.12s;
+  }
+
+  .inv-slot:hover {
+    border-color: var(--accent-amber);
+    background: #22262f;
+  }
+
+  .inv-slot.equipped {
+    border-color: var(--blood-bright);
+    background: rgba(184, 29, 36, 0.24);
+  }
+
+  .inv-slot-title {
+    font-size: 0.85rem;
+    font-weight: bold;
+    display: block;
+  }
+
+  .inv-slot-meta {
+    font-size: 0.73rem;
+    color: var(--text-muted);
+    display: block;
+    margin-top: 3px;
+  }
+
+  .status-box {
+    background: rgba(12, 14, 18, 0.9);
+    border: 1px solid var(--border-gray);
+    padding: 8px 12px;
+    min-width: 190px;
+  }
+
+  .bar-bg {
+    width: 100%;
+    height: 10px;
+    background: #23272f;
+    margin-top: 4px;
+    border: 1px solid #3c424d;
+  }
+
+  .bar-fill-hp {
+    height: 100%;
+    background: var(--blood-red);
+    width: 100%;
+    transition: width 0.2s;
+  }
+
+  .bar-fill-breath {
+    height: 100%;
+    background: #5b87a8;
+    width: 100%;
+  }
+
+  #permanent-strip {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10, 11, 14, 0.78);
+    border: 1px solid #2b2f38;
+    padding: 4px 12px;
+    font-size: 0.78rem;
+    color: #b4bcc8;
+    z-index: 9;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  #dialogue-box {
+    position: absolute;
+    bottom: 18%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(760px, 90%);
+    background: rgba(10, 11, 14, 0.96);
+    border: 2px solid var(--blood-red);
+    padding: 14px 18px;
+    z-index: 15;
+    display: none;
+    box-shadow: 0 8px 25px #000;
+  }
+
+  #dialogue-speaker {
+    color: var(--blood-bright);
+    font-weight: bold;
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+
+  #dialogue-text {
+    font-size: 0.95rem;
+    line-height: 1.45;
+    margin-bottom: 10px;
+  }
+
+  .dialogue-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .btn-small {
+    background: #1d2026;
+    border: 1px solid var(--border-gray);
+    color: #fff;
+    padding: 6px 12px;
+    font-family: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+
+  .btn-small:hover {
+    border-color: var(--blood-bright);
+    background: rgba(184, 29, 36, 0.25);
+  }
+
+  #tutorial-toast {
+    position: absolute;
+    top: 46px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(18, 21, 27, 0.94);
+    border-left: 4px solid var(--accent-amber);
+    border-top: 1px solid #3c424d;
+    border-right: 1px solid #3c424d;
+    border-bottom: 1px solid #3c424d;
+    padding: 8px 14px;
+    font-size: 0.82rem;
+    color: #f0e6d2;
+    z-index: 12;
+    display: none;
+    max-width: 85%;
+    text-align: center;
+  }
+
+  #ending-screen {
+    background: #060708;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    overflow-y: auto;
+  }
+
+  .ending-mega-title {
+    font-size: clamp(2.4rem, 7vw, 5.5rem);
+    color: var(--blood-red);
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-shadow: 0 0 25px rgba(224, 36, 44, 0.8);
+    margin: 0 0 10px 0;
+  }
+
+  .rank-badge {
+    font-size: clamp(2.2rem, 5vw, 3.8rem);
+    font-weight: 900;
+    color: #e6c67c;
+    border: 3px solid #e6c67c;
+    padding: 4px 22px;
+    display: inline-block;
+    margin: 8px 0;
+    background: rgba(230, 198, 124, 0.08);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px 20px;
+    text-align: left;
+    background: #101216;
+    border: 1px solid var(--border-gray);
+    padding: 14px 20px;
+    margin: 12px auto;
+    max-width: 560px;
+    width: 92%;
+    font-size: 0.9rem;
+  }
+
+  .credits-roll {
+    max-width: 560px;
+    width: 92%;
+    margin: 10px auto;
+    padding: 12px;
+    border-top: 1px solid #2c313a;
+    border-bottom: 1px solid #2c313a;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+
+  #touch-controls {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    display: none;
+    justify-content: space-between;
+    z-index: 14;
+    pointer-events: none;
+  }
+
+  .touch-cluster {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    pointer-events: auto;
+  }
+
+  .t-btn {
+    width: 44px;
+    height: 44px;
+    background: rgba(20, 23, 29, 0.78);
+    border: 1px solid #555e6d;
+    color: #fff;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: 0.78rem;
+    border-radius: 6px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .t-btn:active {
+    background: rgba(184, 29, 36, 0.55);
+  }
+
+  @media (pointer: coarse) {
+    #touch-controls.active-touch {
+      display: flex;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+  <div id="permanent-strip" style="display:none;">
+    <span id="room-indicator">ENTRADA</span> | <span id="hud-hint">Clique na tela para abrir/fechar HUD</span>
+  </div>
+
+  <div id="tutorial-toast"></div>
+
+  <div id="hud-layer">
+    <div class="hud-top-left interactive-hud">
+      <div class="hud-label">Itens-Chave &amp; Desbloqueios</div>
+      <div class="key-list" id="hud-keys">
+        <span class="key-pill">Nenhuma chave</span>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="hud-label">Coletáveis (Arquivos / Fotos / Bonecos)</div>
+      <div class="collectible-count" id="hud-collectibles">Pegos: 0 | Restam: 9</div>
+      <div class="hud-label" id="hud-mode-tag" style="margin-top:3px; color:#b38b4d;">MODO NORMAL</div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="inventory-bar interactive-hud" id="hud-inventory"></div>
+
+      <div class="status-box interactive-hud">
+        <div style="display:flex; justify-content:space-between; font-size:0.78rem;">
+          <span>BRYAN (SAÚDE)</span>
+          <span id="hud-hp-text">100%</span>
+        </div>
+        <div class="bar-bg"><div class="bar-fill-hp" id="hud-hp-bar"></div></div>
+
+        <div style="display:flex; justify-content:space-between; font-size:0.75rem; margin-top:6px;">
+          <span>FÔLEGO [Segurar Z]</span>
+          <span id="hud-breath-text">100%</span>
+        </div>
+        <div class="bar-bg"><div class="bar-fill-breath" id="hud-breath-bar"></div></div>
+        <div style="margin-top:6px; display:flex; gap:6px; justify-content:space-between;">
+          <button class="btn-small" id="btn-hud-pause" style="padding:3px 8px; font-size:0.72rem;">Menu</button>
+          <span id="hud-flashlight-state" style="font-size:0.72rem; color:#9aa3b2; align-self:center;">Lanterna [T]: ON</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dialogue-box">
+    <div id="dialogue-speaker">SISTEMA</div>
+    <div id="dialogue-text">Texto de interação.</div>
+    <div class="dialogue-actions" id="dialogue-actions"></div>
+  </div>
+
+  <div id="touch-controls">
+    <div class="touch-cluster">
+      <button class="t-btn" data-key="ArrowLeft">A/◀</button>
+      <button class="t-btn" data-key="ArrowRight">D/▶</button>
+      <button class="t-btn" data-key="ArrowUp">W/▲</button>
+      <button class="t-btn" data-key="Shift">Agach</button>
+      <button class="t-btn" data-key="KeyZ">Resp</button>
+    </div>
+    <div class="touch-cluster">
+      <button class="t-btn" data-key="KeyT">Luz</button>
+      <button class="t-btn" data-key="Space">Usar</button>
+      <button class="t-btn" data-key="KeyC">Mirar</button>
+      <button class="t-btn" data-key="KeyV">Atac</button>
+    </div>
+  </div>
+
+  <div id="title-screen" class="overlay-screen active">
+    <div class="title-header">
+      <h1 class="game-title">The Evil House</h1>
+      <div class="game-subtitle">SOBREVIVA À CASA • RESGATE SUA FILHA</div>
+    </div>
+
+    <div class="menu-left">
+      <button class="menu-btn" id="btn-start-story">
+        <span>Modo História</span>
+        <span style="font-size:0.75em; color:#b38b4d;" id="difficulty-label">[Normal]</span>
+      </button>
+      <button class="menu-btn" id="btn-options">
+        <span>Opções &amp; Controles</span>
+      </button>
+      <button class="menu-btn" id="btn-minigame-survival" disabled>
+        <span>Minigame: Sobrevivência</span>
+        <span class="badge-lock" id="lock-survival">Bloqueado</span>
+      </button>
+      <button class="menu-btn" id="btn-minigame-puzzle" disabled>
+        <span>Minigame: Puzzles</span>
+        <span class="badge-lock" id="lock-puzzle">Bloqueado</span>
+      </button>
+      <button class="menu-btn" id="btn-dlc-daughter" disabled>
+        <span>DLC: A História da Filha</span>
+        <span class="badge-lock" id="lock-dlc">Bloqueado</span>
+      </button>
+      <button class="menu-btn" id="btn-concept-art">
+        <span>Artes Conceituais</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="options-screen" class="overlay-screen" style="background:rgba(6,7,9,0.92);">
+    <div class="modal-box">
+      <h2 class="modal-title">Opções, Controles &amp; Extras</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h4>Dificuldade do Modo História</h4>
+          <p>Escolha a dificuldade antes de iniciar:</p>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button class="btn-small" id="opt-diff-normal">Modo Normal</button>
+            <button class="btn-small" id="opt-diff-nightmare">Modo Pesadelo</button>
+          </div>
+          <p id="opt-diff-desc" style="margin-top:8px; color:#b38b4d; font-size:0.82rem;">
+            Normal: Equilíbrio clássico de munição, durabilidade e dano.
+          </p>
+        </div>
+
+        <div class="card">
+          <h4>Acessibilidade &amp; Áudio</h4>
+          <label style="display:block; margin:6px 0; cursor:pointer;">
+            <input type="checkbox" id="opt-sound" checked> Efeitos Sonoros Atmosféricos (WebAudio)
+          </label>
+          <label style="display:block; margin:6px 0; cursor:pointer;">
+            <input type="checkbox" id="opt-tts"> Narração de Diálogos (Voz do Navegador)
+          </label>
+          <label style="display:block; margin:6px 0; cursor:pointer;">
+            <input type="checkbox" id="opt-contrast"> Iluminação Auxiliar (Alto Contraste)
+          </label>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:10px;">
+        <h4>Controles Oficiais</h4>
+        <div class="grid-2" style="margin:4px 0; font-size:0.84rem;">
+          <div>
+            • <b>A / D ou Setas ◀ ▶:</b> Andar (lento e travado)<br>
+            • <b>W ou Seta ▲:</b> Entrar em portas / salas<br>
+            • <b>Espaço:</b> Interagir com objetos e personagens<br>
+            • <b>Shift:</b> Agachar (furtividade e desvio)<br>
+            • <b>Segurar Z:</b> Segurar a respiração (evita detecção)
+          </div>
+          <div>
+            • <b>T:</b> Ligar / Desligar a lanterna<br>
+            • <b>V:</b> Atacar com arma branca<br>
+            • <b>C + V:</b> Segurar C para mirar e V para atirar<br>
+            • <b>Clique do Mouse na Tela:</b> Ativa/desativa a HUD<br>
+            • <b>Clique nos Itens da HUD (ou teclas 1-5):</b> Equipa armas ou usa curas
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:10px;">
+        <h4>Recompensas &amp; Desbloqueáveis Conquistados</h4>
+        <div id="unlocks-status-list" style="font-size:0.83rem; line-height:1.55;"></div>
+      </div>
+
+      <div style="margin-top:14px; text-align:right;">
+        <button class="btn-small" id="btn-close-options">Voltar ao Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="art-screen" class="overlay-screen" style="background:rgba(6,7,9,0.92);">
+    <div class="modal-box">
+      <h2 class="modal-title">Artes Conceituais — The Evil House</h2>
+      <p style="font-size:0.85rem; color:var(--text-muted);">
+        Estudos visuais em Pixel Art 2D sombria e acinzentada da mansão e seus habitantes infectados.
+      </p>
+      <div class="grid-2" id="concept-gallery"></div>
+      <div style="margin-top:14px; text-align:right;">
+        <button class="btn-small" id="btn-close-art">Voltar ao Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ending-screen" class="overlay-screen">
+    <h1 class="ending-mega-title">The Evil House</h1>
+    <div id="ending-subtitle" style="color:#c9d0db; font-size:1.05rem; margin-bottom:4px;">FIM DO MODO HISTÓRIA</div>
+    <div class="rank-badge" id="ending-rank">RANQUE A</div>
+    <div id="ending-unlock-notice" style="color:#e6c67c; font-size:0.88rem; margin:4px 0;"></div>
+
+    <div class="stats-grid" id="ending-stats"></div>
+
+    <div class="credits-roll">
+      <strong style="color:#e0242c; letter-spacing:0.15em;">CRÉDITOS</strong><br>
+      Arquitetura &amp; Planejamento Original: Turma de Estudantes Criadores de "The Evil House"<br>
+      Direção de Terror Psicológico 2D Pixel Art • Design de Salas, Puzzles &amp; Chefes<br>
+      Personagens: Bryan, Esposa, Filha, Namorado Infectado, Pais da Casa e Cão Infectado<br>
+      Obrigado por sobreviver à casa.
+    </div>
+
+    <div style="display:flex; gap:12px; justify-content:center; margin-top:10px;">
+      <button class="btn-small" id="btn-restart-ending">Jogar Novamente</button>
+      <button class="btn-small" id="btn-home-ending">Voltar ao Início</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'the_evil_house_save_v1';
+  const defaultSave = {
+    beatenAny: false,
+    beatenSurvival: false,
+    beatenPuzzle: false,
+    beatenNightmare: false,
+    beatenNormalAllCollectibles: false,
+    beatenNightmareNoDamageSPlusPlus: false
+  };
+
+  let saveData = { ...defaultSave };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) saveData = { ...defaultSave, ...JSON.parse(raw) };
+  } catch (e) {}
+
+  function persistSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+    } catch (e) {}
+    refreshMenuUnlocks();
+  }
+
+  let audioCtx = null;
+  let soundEnabled = true;
+  let ttsEnabled = false;
+  let highContrast = false;
+
+  function initAudio() {
+    if (!audioCtx && soundEnabled) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, duration, type = 'sawtooth', gainVal = 0.08, slideTo = null) {
+    if (!soundEnabled) return;
+    initAudio();
+    if (!audioCtx) return;
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), audioCtx.currentTime + duration);
+      }
+      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  function speakText(text) {
+    if (!ttsEnabled || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'pt-BR';
+      u.rate = 1.05;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  const ROOM_NAMES = {
+    entrada: 'ENTRADA DA MANSÃO',
+    sala_estar: 'SALA DE ESTAR',
+    cozinha: 'COZINHA',
+    banheiro: 'BANHEIRO',
+    porao: 'PORÃO ESCURO',
+    segundo_andar: 'SEGUNDO ANDAR',
+    sotao: 'SÓTÃO MACABRO',
+    patio: 'PÁTIO DOS FUNDOS'
+  };
+
+  const ROOM_DARKNESS = {
+    entrada: 0.45,
+    sala_estar: 0.56,
+    cozinha: 0.64,
+    banheiro: 0.70,
+    porao: 0.84,
+    segundo_andar: 0.78,
+    sotao: 0.88,
+    patio: 0.82
+  };
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let gameMode = 'title';
+  let difficulty = 'normal';
+  let hudVisible = false;
+  let dialogueOpen = false;
+  let currentDialogue = null;
+
+  const shownTutorials = new Set();
+  let tutorialTimer = 0;
+
+  function triggerTutorial(key, message) {
+    if (shownTutorials.has(key)) return;
+    shownTutorials.add(key);
+    const toast = document.getElementById('tutorial-toast');
+    toast.textContent = 'DICA: ' + message;
+    toast.style.display = 'block';
+    tutorialTimer = 5.5;
+  }
+
+  const keys = {};
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (gameMode === 'title' || gameMode === 'ending') return;
+
+    if (dialogueOpen) {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
+        e.preventDefault();
+        advanceDefaultDialogue();
+      }
+      return;
+    }
+
+    // Atalho opcional pelas teclas numéricas 1-5 para trocar de arma rapidamente
+    if (e.code.startsWith('Digit') && state && state.weapons.length > 0) {
+      const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
+      if (idx >= 0 && idx < state.weapons.length) {
+        state.equippedWeaponIndex = idx;
+        playTone(360, 0.08, 'triangle', 0.05);
+        renderHud();
+      }
+    }
+
+    if (e.code === 'KeyT') toggleFlashlight();
+    if (e.code === 'Space') {
+      e.preventDefault();
+      handleInteraction();
+    }
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') tryEnterDoor();
+    if (e.code === 'KeyV') performAttackOrThrow();
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      triggerTutorial('crouch', 'Você se agachou (Shift). Isso reduz sua silhueta e ajuda a evitar ataques.');
+    }
+    if (e.code === 'KeyZ') {
+      triggerTutorial('breath', 'Segurando Z você prende a respiração para não ser ouvido pelos infectados.');
+    }
+    if (e.code === 'KeyC') {
+      triggerTutorial('aim', 'Segure C para mirar com a arma de fogo e pressione V para atirar.');
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+
+  document.querySelectorAll('.t-btn').forEach(btn => {
+    const code = btn.dataset.key;
+    btn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      keys[code] = true;
+      if (code === 'KeyT') toggleFlashlight();
+      if (code === 'Space') dialogueOpen ? advanceDefaultDialogue() : handleInteraction();
+      if (code === 'ArrowUp') tryEnterDoor();
+      if (code === 'KeyV') performAttackOrThrow();
+    }, { passive: false });
+    btn.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      keys[code] = false;
+    }, { passive: false });
+  });
+
+  // Clique na tela com o mouse ativa/desativa a HUD
+  canvas.addEventListener('click', () => {
+    initAudio();
+    if (gameMode === 'title' || gameMode === 'ending') return;
+    if (dialogueOpen) {
+      advanceDefaultDialogue();
+      return;
+    }
+    hudVisible = !hudVisible;
+    updateHudVisibility();
+    triggerTutorial('hud', 'HUD alternada! Clique diretamente no nome da arma ou item de cura na barra inferior.');
+  });
+
+  function updateHudVisibility() {
+    const hud = document.getElementById('hud-layer');
+    if (hudVisible) {
+      hud.classList.add('hud-visible');
+      renderHud();
+    } else {
+      hud.classList.remove('hud-visible');
+    }
+  }
+
+  let state = null;
+
+  function createInitialStoryState() {
+    const isNightmare = difficulty === 'nightmare';
+    const infAmmo = saveData.beatenNightmareNoDamageSPlusPlus;
+    const infDur = saveData.beatenNightmareNoDamageSPlusPlus;
+
+    const weapons = [
+      {
+        id: 'cano_ferro',
+        name: 'Cano de Ferro',
+        type: 'melee',
+        damage: 24,
+        range: 74,
+        durability: 14,
+        maxDurability: 14,
+        infinite: infDur
+      },
+      {
+        id: 'pistola',
+        name: 'Pistola 9mm',
+        type: 'ranged',
+        damage: 45,
+        ammo: isNightmare ? 6 : 10,
+        maxAmmo: 12,
+        infinite: infAmmo
+      }
+    ];
+
+    if (saveData.beatenNormalAllCollectibles) {
+      weapons.push({
+        id: 'faca_flamejante',
+        name: 'Faca Ígnea',
+        type: 'melee',
+        damage: 55,
+        range: 78,
+        durability: 999,
+        maxDurability: 999,
+        burn: true,
+        infinite: true
+      });
+    }
+
+    if (saveData.beatenNightmare) {
+      weapons.push({
+        id: 'lanca_granadas',
+        name: 'Lança-Granadas',
+        type: 'ranged',
+        damage: 140,
+        ammo: 4,
+        maxAmmo: 4,
+        explosive: true,
+        infinite: infAmmo
+      });
+    }
+
+    return {
+      mode: 'story',
+      currentRoom: 'entrada',
+      player: {
+        name: 'Bryan',
+        x: 130,
+        y: 390,
+        w: 34,
+        h: 74,
+        vx: 0,
+        facing: 1,
+        hp: 100,
+        maxHp: 100,
+        breath: 100,
+        holdingBreath: false,
+        crouching: false,
+        aiming: false,
+        flashlight: true,
+        walkFrame: 0,
+        attackTimer: 0,
+        invulnTimer: 0,
+        hidden: false
+      },
+      weapons,
+      equippedWeaponIndex: 0,
+      heals: isNightmare ? 1 : 2,
+      keys: [],
+      collectiblesFound: [],
+      totalCollectibles: 9,
+      storyFlags: {
+        metWifeIntro: false,
+        wifeKidnappedTwist: false,
+        solvedKitchenPuzzle: false,
+        solvedUpstairsCode: false,
+        defeatedDog: false,
+        defeatedParents: false,
+        defeatedBoyfriendBoss: false,
+        daughterRescued: false,
+        wifeSaved: false
+      },
+      stats: {
+        startTime: performance.now(),
+        shotsFired: 0,
+        meleeSwings: 0,
+        healsUsed: 0,
+        damageTaken: 0,
+        enemiesDefeated: 0
+      },
+      projectiles: [],
+      throwables: [],
+      rooms: buildHouseRooms(isNightmare)
+    };
+  }
+
+  function buildHouseRooms(isNightmare) {
+    const mult = isNightmare ? 1.35 : 1.0;
+    return {
+      entrada: {
+        bgTone: '#26292e',
+        doors: [
+          { x: 440, label: 'Sala de Estar [W]', target: 'sala_estar', spawnX: 110, lockedKey: null },
+          { x: 820, label: 'Pátio dos Fundos [W]', target: 'patio', spawnX: 120, lockedKey: 'chave_patio' }
+        ],
+        enemies: [],
+        interactables: [
+          { id: 'wife_npc_intro', type: 'npc', subtype: 'esposa', x: 230, label: 'Esposa de Bryan', done: false },
+          { id: 'col_foto_1', type: 'collectible', colKind: 'Foto Antiga #1', x: 610, label: 'Foto na Mesa da Entrada', text: 'Foto #1: Nossa filha sorrindo ao lado do namorado meses atrás, antes do comportamento estranho começar.', collected: false },
+          { id: 'heal_entrada', type: 'heal', x: 720, label: 'Bandagem Médica', collected: false }
+        ],
+        obstacles: [{ x: 540, w: 60, h: 42, label: 'Aparador Quebrado' }]
+      },
+      sala_estar: {
+        bgTone: '#212429',
+        doors: [
+          { x: 90, label: 'Voltar: Entrada [W]', target: 'entrada', spawnX: 440, lockedKey: null },
+          { x: 470, label: 'Cozinha [W]', target: 'cozinha', spawnX: 110, lockedKey: 'chave_cozinha' },
+          { x: 840, label: 'Segundo Andar [W]', target: 'segundo_andar', spawnX: 110, lockedKey: 'chave_segundo_andar' }
+        ],
+        enemies: [
+          { id: 'zumbi_sala_1', kind: 'zumbi', name: 'Morador Infectado', x: 650, hp: Math.round(60 * mult), maxHp: Math.round(60 * mult), speed: isNightmare ? 72 : 54, damage: Math.round(18 * mult), facing: -1, state: 'patrol', hitFlash: 0, burnTimer: 0 }
+        ],
+        interactables: [
+          { id: 'key_cozinha_obj', type: 'key', keyId: 'chave_cozinha', keyName: 'Chave da Cozinha', x: 320, label: 'Chave Enferrujada no Sofá', collected: false },
+          { id: 'col_arquivo_1', type: 'collectible', colKind: 'Arquivo #1', x: 560, label: 'Diário Rasgado', text: 'Arquivo #1: "O parasita começou no porão. A família não sente mais dor, apenas fome e fúria."', collected: false },
+          { id: 'col_boneco_1', type: 'collectible', colKind: 'Boneco Amaldiçoado #1', x: 760, label: 'Bonequinho de Madeira (Destruir)', text: 'Bonequinho destruído! Um estalo ecoa pelas paredes da casa.', collected: false }
+        ],
+        obstacles: [{ x: 250, w: 80, h: 40, label: 'Sofá Rasgado' }]
+      },
+      cozinha: {
+        bgTone: '#1e2226',
+        doors: [
+          { x: 90, label: 'Voltar: Sala de Estar [W]', target: 'sala_estar', spawnX: 470, lockedKey: null },
+          { x: 520, label: 'Banheiro [W]', target: 'banheiro', spawnX: 110, lockedKey: null },
+          { x: 850, label: 'Porão [W]', target: 'porao', spawnX: 110, lockedKey: 'chave_porao' }
+        ],
+        enemies: [
+          { id: 'aranha_cozinha', kind: 'aranha', name: 'Aranha Gigante', x: 680, hp: Math.round(55 * mult), maxHp: Math.round(55 * mult), speed: isNightmare ? 95 : 74, damage: Math.round(16 * mult), facing: -1, state: 'patrol', hitFlash: 0, burnTimer: 0 }
+        ],
+        interactables: [
+          { id: 'puzzle_cozinha', type: 'puzzle_valves', x: 340, label: 'Painel de Gás & Fogão (Enigma)', solved: false },
+          { id: 'weapon_machete', type: 'weapon', weapon: { id: 'espada_afiada', name: 'Espada Afiada', type: 'melee', damage: 42, range: 92, durability: 22, maxDurability: 22 }, x: 430, label: 'Espada Afiada Cravada na Mesa', collected: false },
+          { id: 'col_arquivo_2', type: 'collectible', colKind: 'Arquivo #2', x: 760, label: 'Receita Médica Manchada', text: 'Arquivo #2: "Código do cofre do andar superior: 4 - 7 - 2. Não deixe o cachorro solto."', collected: false }
+        ],
+        obstacles: [{ x: 220, w: 75, h: 44, label: 'Balcão Tombado' }]
+      },
+      banheiro: {
+        bgTone: '#1b1f24',
+        doors: [{ x: 100, label: 'Voltar: Cozinha [W]', target: 'cozinha', spawnX: 520, lockedKey: null }],
+        enemies: [
+          { id: 'zumbi_banheiro', kind: 'zumbi', name: 'Vítima Infectada', x: 560, hp: Math.round(65 * mult), maxHp: Math.round(65 * mult), speed: isNightmare ? 76 : 58, damage: Math.round(20 * mult), facing: -1, state: 'patrol', hitFlash: 0, burnTimer: 0 }
+        ],
+        interactables: [
+          { id: 'key_porao_obj', type: 'key', keyId: 'chave_porao', keyName: 'Chave do Porão', x: 780, label: 'Chave dentro da Pia Quebrada', collected: false },
+          { id: 'heal_banheiro', type: 'heal', x: 340, label: 'Kit de Primeiros Socorros', collected: false },
+          { id: 'col_foto_2', type: 'collectible', colKind: 'Foto Antiga #2', x: 660, label: 'Foto no Espelho Rachado', text: 'Foto #2: A mãe do namorado segurando um frasco escuro no porão.', collected: false }
+        ],
+        obstacles: []
+      },
+      porao: {
+        bgTone: '#131519',
+        doors: [{ x: 90, label: 'Subir: Cozinha [W]', target: 'cozinha', spawnX: 850, lockedKey: null }],
+        enemies: [
+          { id: 'cao_infectado', kind: 'cao', name: 'Cão Infectado da Família', x: 580, hp: Math.round(115 * mult), maxHp: Math.round(115 * mult), speed: isNightmare ? 112 : 88, damage: Math.round(22 * mult), facing: -1, state: 'patrol', hitFlash: 0, burnTimer: 0 },
+          { id: 'aranha_porao', kind: 'aranha', name: 'Aranha do Porão', x: 770, hp: Math.round(60 * mult), maxHp: Math.round(60 * mult), speed: isNightmare ? 95 : 75, damage: Math.round(18 * mult), facing: -1, state: 'patrol', hitFlash: 0, burnTimer: 0 }
+        ],
+        interactables: [
+          { id: 'weapon_shotgun', type: 'weapon', weapon: { id: 'escopeta', name: 'Escopeta Cal. 12', type: 'ranged', damage: 95, ammo: isNightmare ? 4 : 6, maxAmmo: 8 }, x: 330, label: 'Escopeta na Bancada', collected: false },
+          { id: 'key_segundo_andar_obj', type: 'key', keyId: 'chave_segundo_andar', keyName: 'Chave do 2º Andar', x: 840, label: 'Chave Ornamentada', collected: false },
+          { id: 'col_boneco_2', type: 'collectible', colKind: 'Boneco Amaldiçoado #2', x: 470, label: 'Bonequinho no Barril (Destruir)', text: 'Segundo bonequinho estilhaçado!', collected: false }
+        ],
+        obstacles: [{ x: 410, w: 65, h: 46, label: 'Caixotes Úmidos' }]
+      },
+      segundo_andar: {
+        bgTone: '#191c21',
+        doors: [
+          { x: 90, label: 'Descer: Sala de Estar [W]', target: 'sala_estar', spawnX: 840, lockedKey: null },
+          { x: 840, label: 'Escada do Sótão [W]', target: 'sotao', spawnX: 110, lockedKey: 'chave_sotao' }
+        ],
+        enemies: [
+          { id: 'pai_infectado', kind: 'familia_pai', name: 'Pai do Namorado (Infectado)', x: 520, hp: Math.round(135 * mult), maxHp: Math.round(135 * mult), speed: isNightmare ? 82 : 66, damage: Math.round(25 * mult), facing: -1, state: 'patrol', hitFlash: 0, burnTimer: 0 },
+          { id: 'mae_infectada', kind: 'familia_mae', name: 'Mãe do Namorado (Infectada)', x: 710, hp: Math.round(120 * mult), maxHp: Math.round(120 * mult), speed: isNightmare ? 90 : 72, damage: Math.round(22 * mult), facing: -1, state: 'patrol', hitFlash: 0, burnTimer: 0 }
+        ],
+        interactables: [
+          { id: 'puzzle_cofre_2andar', type: 'puzzle_safe', x: 270, label: 'Cofre Trancado (Senha 3 Dígitos)', solved: false },
+          { id: 'wife_captive_2andar', type: 'npc', subtype: 'esposa_presa', x: 615, label: 'Esposa de Bryan (Acorrentada)', done: false },
+          { id: 'col_arquivo_3', type: 'collectible', colKind: 'Arquivo #3', x: 410, label: 'Carta do Namorado', text: 'Arquivo #3: "Levei a garota para o sótão. Ninguém vai tirá-la daqui."', collected: false }
+        ],
+        obstacles: []
+      },
+      sotao: {
+        bgTone: '#121317',
+        doors: [{ x: 90, label: 'Descer: 2º Andar [W]', target: 'segundo_andar', spawnX: 840, lockedKey: null }],
+        enemies: [
+          { id: 'aranha_sotao', kind: 'aranha', name: 'Aranha Sombria', x: 590, hp: Math.round(70 * mult), maxHp: Math.round(70 * mult), speed: isNightmare ? 102 : 80, damage: Math.round(20 * mult), facing: -1, state: 'patrol', hitFlash: 0, burnTimer: 0 }
+        ],
+        interactables: [
+          { id: 'weapon_smg', type: 'weapon', weapon: { id: 'metralhadora', name: 'Metralhadora', type: 'ranged', damage: 34, ammo: isNightmare ? 18 : 28, maxAmmo: 30 }, x: 260, label: 'Metralhadora Militar', collected: false },
+          { id: 'daughter_npc', type: 'npc', subtype: 'filha', x: 780, label: 'Filha de Bryan', done: false },
+          { id: 'col_foto_3', type: 'collectible', colKind: 'Foto Antiga #3', x: 440, label: 'Foto Rasgada no Sótão', text: 'Foto #3: A entrada secreta do Pátio dos Fundos onde o namorado mutado se esconde.', collected: false },
+          { id: 'col_boneco_3', type: 'collectible', colKind: 'Boneco Amaldiçoado #3', x: 860, label: 'Último Bonequinho (Destruir)', text: 'Todos os bonequinhos foram destruídos!', collected: false }
+        ],
+        obstacles: [{ x: 350, w: 60, h: 42, label: 'Baú Antigo' }]
+      },
+      patio: {
+        bgTone: '#14171c',
+        doors: [{ x: 90, label: 'Voltar: Entrada [W]', target: 'entrada', spawnX: 820, lockedKey: null }],
+        enemies: [
+          { id: 'boss_namorado', kind: 'boss_namorado', name: 'CHEFE: O Namorado Infectado', x: 680, hp: Math.round(320 * mult), maxHp: Math.round(320 * mult), speed: isNightmare ? 96 : 78, damage: Math.round(28 * mult), facing: -1, state: 'patrol', hitFlash: 0, burnTimer: 0, isBoss: true }
+        ],
+        interactables: [
+          { id: 'heal_patio', type: 'heal', x: 240, label: 'Seringa Adrenalina (Cura)', collected: false },
+          { id: 'exit_gate', type: 'exit', x: 860, label: 'Portão de Saída da Propriedade', done: false }
+        ],
+        obstacles: [{ x: 380, w: 70, h: 42, label: 'Lápide Quebrada' }]
+      }
+    };
+  }
+
+  function createSurvivalState() {
+    return {
+      mode: 'survival',
+      currentRoom: 'arena_sobrevivencia',
+      wave: 1,
+      maxWaves: 3,
+      player: {
+        name: 'Bryan (Sobrevivência)', x: 160, y: 390, w: 34, h: 74, vx: 0, facing: 1,
+        hp: 100, maxHp: 100, breath: 100, holdingBreath: false, crouching: false, aiming: false,
+        flashlight: true, walkFrame: 0, attackTimer: 0, invulnTimer: 0, hidden: false
+      },
+      weapons: [
+        { id: 'espada_surv', name: 'Espada Afiada', type: 'melee', damage: 45, range: 92, durability: 30, maxDurability: 30 },
+        { id: 'shotgun_surv', name: 'Escopeta', type: 'ranged', damage: 95, ammo: 10, maxAmmo: 12 },
+        { id: 'smg_surv', name: 'Metralhadora', type: 'ranged', damage: 35, ammo: 45, maxAmmo: 45 }
+      ],
+      equippedWeaponIndex: 1,
+      heals: 3,
+      keys: ['Arena Sobrevivência'],
+      collectiblesFound: [],
+      totalCollectibles: 0,
+      stats: { startTime: performance.now(), shotsFired: 0, meleeSwings: 0, healsUsed: 0, damageTaken: 0, enemiesDefeated: 0 },
+      projectiles: [],
+      throwables: [],
+      rooms: {
+        arena_sobrevivencia: {
+          bgTone: '#191b20',
+          doors: [],
+          enemies: spawnSurvivalWave(1),
+          interactables: [{ id: 'surv_ammo', type: 'ammo_crate', x: 480, label: 'Caixa de Suprimentos', collected: false }],
+          obstacles: [{ x: 300, w: 65, h: 42, label: 'Barricada' }]
+        }
+      }
+    };
+  }
+
+  function spawnSurvivalWave(wave) {
+    const list = [];
+    const count = wave + 2;
+    for (let i = 0; i < count; i++) {
+      const isSpider = i % 2 === 1;
+      list.push({
+        id: `surv_w${wave}_${i}`,
+        kind: isSpider ? 'aranha' : 'zumbi',
+        name: isSpider ? 'Aranha Gigante' : 'Infectado Brutal',
+        x: 560 + i * 95,
+        hp: isSpider ? 65 : 80,
+        maxHp: isSpider ? 65 : 80,
+        speed: isSpider ? 88 : 66,
+        damage: 18,
+        facing: -1,
+        state: 'chase',
+        hitFlash: 0,
+        burnTimer: 0
+      });
+    }
+    return list;
+  }
+
+  function createPuzzleMinigameState() {
+    return {
+      mode: 'puzzle',
+      currentRoom: 'sala_enigma_1',
+      player: {
+        name: 'Bryan (Enigmas)', x: 130, y: 390, w: 34, h: 74, vx: 0, facing: 1,
+        hp: 100, maxHp: 100, breath: 100, holdingBreath: false, crouching: false, aiming: false,
+        flashlight: true, walkFrame: 0, attackTimer: 0, invulnTimer: 0, hidden: false
+      },
+      weapons: [],
+      equippedWeaponIndex: 0,
+      heals: 0,
+      keys: [],
+      collectiblesFound: [],
+      totalCollectibles: 0,
+      stats: { startTime: performance.now(), shotsFired: 0, meleeSwings: 0, healsUsed: 0, damageTaken: 0, enemiesDefeated: 0 },
+      projectiles: [],
+      throwables: [],
+      rooms: {
+        sala_enigma_1: {
+          bgTone: '#1f2228',
+          doors: [{ x: 820, label: 'Próxima Sala de Puzzle [W]', target: 'sala_enigma_2', spawnX: 120, lockedKey: 'chave_enigma_1' }],
+          enemies: [],
+          interactables: [{ id: 'pz_mg_1', type: 'puzzle_valves', x: 450, label: 'Enigma 1: Pressão das Caldeiras', solved: false, rewardKey: 'chave_enigma_1', rewardName: 'Selo do Primeiro Enigma' }],
+          obstacles: []
+        },
+        sala_enigma_2: {
+          bgTone: '#17191e',
+          doors: [
+            { x: 100, label: 'Voltar: Sala 1 [W]', target: 'sala_enigma_1', spawnX: 820, lockedKey: null },
+            { x: 820, label: 'Sala Final de Puzzle [W]', target: 'sala_enigma_3', spawnX: 120, lockedKey: 'chave_enigma_2' }
+          ],
+          enemies: [],
+          interactables: [{ id: 'pz_mg_2', type: 'puzzle_safe', x: 480, label: 'Enigma 2: Cofre da Família (Código 472)', solved: false, rewardKey: 'chave_enigma_2', rewardName: 'Selo do Segundo Enigma' }],
+          obstacles: []
+        },
+        sala_enigma_3: {
+          bgTone: '#121318',
+          doors: [{ x: 100, label: 'Voltar: Sala 2 [W]', target: 'sala_enigma_2', spawnX: 820, lockedKey: null }],
+          enemies: [],
+          interactables: [{ id: 'pz_mg_3', type: 'puzzle_ritual', x: 520, label: 'Enigma 3: Altar das Sombras (Concluir)', solved: false }],
+          obstacles: []
+        }
+      }
+    };
+  }
+
+  function createDaughterDlcState() {
+    return {
+      mode: 'dlc',
+      currentRoom: 'dlc_entrada',
+      player: {
+        name: 'Filha de Bryan', x: 120, y: 396, w: 30, h: 68, vx: 0, facing: 1,
+        hp: 100, maxHp: 100, breath: 100, holdingBreath: false, crouching: false, aiming: false,
+        flashlight: true, walkFrame: 0, attackTimer: 0, invulnTimer: 0, hidden: false
+      },
+      weapons: [],
+      equippedWeaponIndex: 0,
+      carriedObject: null,
+      heals: 1,
+      keys: [],
+      collectiblesFound: [],
+      totalCollectibles: 0,
+      stats: { startTime: performance.now(), shotsFired: 0, meleeSwings: 0, healsUsed: 0, damageTaken: 0, enemiesDefeated: 0 },
+      projectiles: [],
+      throwables: [],
+      rooms: {
+        dlc_entrada: {
+          bgTone: '#23262c',
+          doors: [{ x: 830, label: 'Corredor do Porão [W]', target: 'dlc_corredor', spawnX: 110, lockedKey: null }],
+          enemies: [{ id: 'dlc_namorado_1', kind: 'boss_namorado', name: 'Namorado (Início da Infecção)', x: 620, hp: 120, maxHp: 120, speed: 62, damage: 25, facing: -1, state: 'patrol', hitFlash: 0, burnTimer: 0 }],
+          interactables: [
+            { id: 'hide_armario_1', type: 'hiding_spot', x: 310, label: 'Armário Escuro (Esconder [Espaço])' },
+            { id: 'chair_1', type: 'throw_obj', objName: 'Cadeira de Madeira', x: 430, label: 'Cadeira (Pegar [Espaço] / Arremessar [V])', collected: false }
+          ],
+          obstacles: []
+        },
+        dlc_corredor: {
+          bgTone: '#17191f',
+          doors: [
+            { x: 100, label: 'Voltar: Entrada [W]', target: 'dlc_entrada', spawnX: 830, lockedKey: null },
+            { x: 840, label: 'Escada para o Sótão [W]', target: 'dlc_sotao', spawnX: 120, lockedKey: 'chave_dlc_sotao' }
+          ],
+          enemies: [{ id: 'dlc_pai_1', kind: 'familia_pai', name: 'Pai do Namorado', x: 600, hp: 120, maxHp: 120, speed: 68, damage: 25, facing: -1, state: 'patrol', hitFlash: 0, burnTimer: 0 }],
+          interactables: [
+            { id: 'hide_mesa_2', type: 'hiding_spot', x: 260, label: 'Debaixo da Mesa (Esconder [Espaço])' },
+            { id: 'chair_2', type: 'throw_obj', objName: 'Vaso Pesado', x: 390, label: 'Vaso Pesado (Pegar [Espaço] / Arremessar [V])', collected: false },
+            { id: 'key_dlc', type: 'key', keyId: 'chave_dlc_sotao', keyName: 'Chave do Sótão', x: 750, label: 'Chave Caída no Chão', collected: false }
+          ],
+          obstacles: []
+        },
+        dlc_sotao: {
+          bgTone: '#111216',
+          doors: [],
+          enemies: [],
+          interactables: [{ id: 'dlc_finish_spot', type: 'dlc_end', x: 640, label: 'Canto do Sótão (Aguardar Resgate de Bryan)' }],
+          obstacles: []
+        }
+      }
+    };
+  }
+
+  function toggleFlashlight() {
+    if (!state) return;
+    state.player.flashlight = !state.player.flashlight;
+    playTone(520, 0.06, 'square', 0.05);
+    document.getElementById('hud-flashlight-state').textContent = `Lanterna [T]: ${state.player.flashlight ? 'ON' : 'OFF'}`;
+    triggerTutorial('flashlight', 'Tecla T liga e desliga a lanterna.');
+  }
+
+  function tryEnterDoor() {
+    if (!state) return;
+    const room = state.rooms[state.currentRoom];
+    const px = state.player.x + state.player.w / 2;
+
+    for (const door of room.doors) {
+      if (Math.abs(px - door.x) < 46) {
+        if (door.lockedKey && !state.keys.includes(door.lockedKey)) {
+          playTone(140, 0.18, 'sawtooth', 0.08);
+          openDialogue('PORTA TRANCADA', `Esta porta exige uma chave específica (${door.lockedKey.replace(/_/g, ' ').toUpperCase()}).`);
+          return;
+        }
+        state.currentRoom = door.target;
+        state.player.x = door.spawnX;
+        state.player.hidden = false;
+        playTone(220, 0.14, 'triangle', 0.07, 150);
+        updateRoomStrip();
+
+        if (state.mode === 'story' && state.currentRoom === 'sala_estar' && state.storyFlags.metWifeIntro && !state.storyFlags.wifeKidnappedTwist && state.keys.length > 0) {
+          state.storyFlags.wifeKidnappedTwist = true;
+          openDialogue(
+            'GRITOS NO ANDAR DE CIMA!',
+            'Você ouve os gritos da sua esposa vindos do Segundo Andar! Agora salvar sua filha não é seu único objetivo: resgate sua esposa também!'
+          );
+        }
+        return;
+      }
+    }
+  }
+
+  function handleInteraction() {
+    if (!state) return;
+    const room = state.rooms[state.currentRoom];
+    const px = state.player.x + state.player.w / 2;
+
+    if (state.player.hidden) {
+      state.player.hidden = false;
+      playTone(300, 0.08, 'sine', 0.05);
+      return;
+    }
+
+    for (const item of room.interactables) {
+      if (item.collected) continue;
+      if (Math.abs(px - item.x) < 52) {
+        if (item.type === 'hiding_spot') {
+          state.player.hidden = true;
+          playTone(240, 0.1, 'sine', 0.05);
+          return;
+        }
+        if (item.type === 'throw_obj') {
+          if (state.carriedObject) {
+            openDialogue('MÃOS OCUPADAS', `Você já está segurando: ${state.carriedObject}. Pressione V para arremessar!`);
+            return;
+          }
+          item.collected = true;
+          state.carriedObject = item.objName;
+          playTone(340, 0.1, 'triangle', 0.07);
+          openDialogue('OBJETO PEGO', `Você pegou ${item.objName}. Pressione V para arremessar!`);
+          renderHud();
+          return;
+        }
+        if (item.type === 'key') {
+          item.collected = true;
+          state.keys.push(item.keyId);
+          playTone(620, 0.18, 'triangle', 0.08, 840);
+          openDialogue('ITEM-CHAVE OBTIDO', `Você encontrou: ${item.keyName}.`);
+          renderHud();
+          return;
+        }
+        if (item.type === 'heal') {
+          item.collected = true;
+          state.heals++;
+          playTone(480, 0.18, 'sine', 0.08, 660);
+          openDialogue('ITEM DE CURA', 'Suprimento médico coletado. Clique na tela para abrir a HUD e clique no item de cura.');
+          renderHud();
+          return;
+        }
+        if (item.type === 'ammo_crate') {
+          item.collected = true;
+          state.weapons.forEach(w => { if (w.type === 'ranged') w.ammo = w.maxAmmo; });
+          state.heals++;
+          playTone(540, 0.16, 'triangle', 0.08);
+          openDialogue('SUPRIMENTOS', 'Munições recarregadas e +1 Kit Médico adicionado!');
+          renderHud();
+          return;
+        }
+        if (item.type === 'weapon') {
+          item.collected = true;
+          const infAmmo = saveData.beatenNightmareNoDamageSPlusPlus;
+          const newW = { ...item.weapon, infinite: infAmmo };
+          state.weapons.push(newW);
+          state.equippedWeaponIndex = state.weapons.length - 1;
+          playTone(400, 0.2, 'sawtooth', 0.08, 700);
+          openDialogue('NOVA ARMA DESBLOQUEADA', `Você equipou: ${newW.name}!`);
+          renderHud();
+          return;
+        }
+        if (item.type === 'collectible') {
+          item.collected = true;
+          state.collectiblesFound.push(item.id);
+          playTone(520, 0.22, 'sine', 0.08, 780);
+          openDialogue(`COLETÁVEL (${item.colKind})`, `${item.text}\n\nColetáveis: ${state.collectiblesFound.length} de ${state.totalCollectibles}.`);
+          renderHud();
+          return;
+        }
+        if (item.type === 'npc') {
+          if (item.subtype === 'esposa') {
+            item.done = true;
+            state.storyFlags.metWifeIntro = true;
+            openDialogue('ESPOSA DE BRYAN', '"Bryan, essa casa está completamente destruída... Nossa filha não responde há dias. Vou vigiar a sala enquanto você procura pistas na Sala de Estar."');
+          } else if (item.subtype === 'esposa_presa') {
+            const parentsAlive = room.enemies.some(e => e.hp > 0);
+            if (parentsAlive) {
+              openDialogue('ESPOSA ACORRENTADA', '"Cuidado, Bryan! Os pais dele estão bem atrás de você! Derrote-os antes de soltar essas correntes!"');
+            } else {
+              item.done = true;
+              state.storyFlags.wifeSaved = true;
+              state.keys.push('chave_sotao');
+              playTone(580, 0.22, 'triangle', 0.08, 860);
+              openDialogue('ESPOSA RESGATADA!', '"Obrigada, Bryan! Peguei a Chave do Sótão do bolso do pai dele. Vá buscar nossa filha lá em cima!"');
+              renderHud();
+            }
+          } else if (item.subtype === 'filha') {
+            const spiderAlive = room.enemies.some(e => e.hp > 0);
+            if (spiderAlive) {
+              openDialogue('FILHA DE BRYAN', '"Pai!! Cuidado com a criatura no escuro do sótão!"');
+            } else {
+              item.done = true;
+              state.storyFlags.daughterRescued = true;
+              state.keys.push('chave_patio');
+              playTone(640, 0.25, 'triangle', 0.09, 920);
+              openDialogue('FILHA ENCONTRADA!', '"Pai! O namorado sofreu uma mutação monstruosa e bloqueou o Pátio dos Fundos. Pegue a Chave do Pátio para escaparmos!"');
+              renderHud();
+            }
+          }
+          return;
+        }
+        if (item.type === 'puzzle_valves') {
+          if (item.solved) {
+            openDialogue('ENIGMA RESOLVIDO', 'As válvulas já estão alinhadas corretamente.');
+            return;
+          }
+          openPuzzleDialogue('ENIGMA DAS VÁLVULAS DE GÁS', 'Ajuste a pressão exata somando 15 bar usando duas válvulas:', [
+            {
+              label: 'Válvula A (6) + Válvula B (9) = 15 bar',
+              action: () => {
+                item.solved = true;
+                if (state.storyFlags) state.storyFlags.solvedKitchenPuzzle = true;
+                if (item.rewardKey) state.keys.push(item.rewardKey);
+                state.heals++;
+                playTone(660, 0.25, 'triangle', 0.09, 880);
+                openDialogue('ENIGMA CONCLUÍDO!', 'Trava liberada com sucesso e +1 Kit Médico obtido.');
+                renderHud();
+              }
+            },
+            {
+              label: 'Válvula A (8) + Válvula C (11) = 19 bar',
+              action: () => {
+                playTone(130, 0.25, 'sawtooth', 0.09);
+                openDialogue('PRESSÃO INCORRETA', 'Um jato de vapor quente atingiu Bryan (-10 Saúde).');
+                damagePlayer(10);
+              }
+            }
+          ]);
+          return;
+        }
+        if (item.type === 'puzzle_safe') {
+          if (item.solved) {
+            openDialogue('COFRE ABERTO', 'O cofre já foi aberto.');
+            return;
+          }
+          openPuzzleDialogue('ENIGMA DO COFRE DA FAMÍLIA', 'Digite a combinação de 3 dígitos anotada nos arquivos da casa:', [
+            {
+              label: 'Código: 4 - 7 - 2',
+              action: () => {
+                item.solved = true;
+                if (state.storyFlags) state.storyFlags.solvedUpstairsCode = true;
+                const kId = item.rewardKey || 'chave_sotao_cofre';
+                state.keys.push(kId);
+                state.weapons.forEach(w => { if (w.type === 'ranged') w.ammo = Math.min(w.maxAmmo, w.ammo + 5); });
+                playTone(680, 0.25, 'triangle', 0.09, 900);
+                openDialogue('COFRE DESBLOQUEADO!', 'Senha correta! Munição extra adicionada às suas armas.');
+                renderHud();
+              }
+            },
+            {
+              label: 'Código: 1 - 9 - 8',
+              action: () => {
+                playTone(130, 0.25, 'sawtooth', 0.09);
+                openDialogue('SENHA INVÁLIDA', 'Verifique a pista no Arquivo #2 da Cozinha.');
+              }
+            }
+          ]);
+          return;
+        }
+        if (item.type === 'puzzle_ritual') {
+          openPuzzleDialogue('ENIGMA FINAL: ALTAR DAS SOMBRAS', 'Alinhe os símbolos na ordem cronológica da tragédia da casa:', [
+            {
+              label: '1º Vírus no Porão → 2º Família Infectada → 3º Resgate',
+              action: () => {
+                item.solved = true;
+                saveData.beatenPuzzle = true;
+                persistSave();
+                playTone(720, 0.35, 'triangle', 0.1, 980);
+                openDialogue(
+                  'MINIGAME DE PUZZLES CONCLUÍDO!',
+                  saveData.beatenSurvival
+                    ? 'Você zerou os dois minigames e DESBLOQUEOU a DLC Jogável da Filha de Bryan!'
+                    : 'Todas as salas de puzzles foram concluídas! Complete o Minigame de Sobrevivência para liberar a DLC.',
+                  () => returnToTitle()
+                );
+              }
+            },
+            {
+              label: '1º Resgate → 2º Vírus no Porão → 3º Família Infectada',
+              action: () => {
+                playTone(130, 0.25, 'sawtooth', 0.09);
+                openDialogue('ORDEM INCORRETA', 'As runas se apagaram.');
+              }
+            }
+          ]);
+          return;
+        }
+        if (item.type === 'exit') {
+          const bossAlive = room.enemies.some(e => e.hp > 0);
+          if (bossAlive) {
+            openDialogue('CAMINHO BLOQUEADO', 'Derrote o Namorado Infectado no pátio para escapar!');
+            return;
+          }
+          if (!state.storyFlags.daughterRescued) {
+            openDialogue('OBJETIVO INCOMPLETO', 'Resgate sua filha no Sótão antes de sair!');
+            return;
+          }
+          finishStoryMode();
+          return;
+        }
+        if (item.type === 'dlc_end') {
+          openDialogue('DLC CONCLUÍDA — A HISTÓRIA DA FILHA', 'Escondida no sótão, ela ouve os passos de Bryan chegando para salvá-la.', () => returnToTitle());
+          return;
+        }
+      }
+    }
+  }
+
+  function performAttackOrThrow() {
+    if (!state) return;
+    const p = state.player;
+    if (p.attackTimer > 0 || p.hidden) return;
+
+    if (state.mode === 'dlc') {
+      if (!state.carriedObject) {
+        openDialogue('SEM OBJETO PARA ARREMESSAR', 'Pegue cadeiras ou vasos pela sala com Espaço e pressione V para arremessar.');
+        return;
+      }
+      const objName = state.carriedObject;
+      state.carriedObject = null;
+      p.attackTimer = 0.35;
+      state.throwables.push({
+        x: p.x + p.w / 2 + p.facing * 20,
+        y: p.y + 26,
+        vx: p.facing * 420,
+        name: objName,
+        damage: 75,
+        stun: 3.5
+      });
+      playTone(280, 0.16, 'triangle', 0.08, 160);
+      renderHud();
+      return;
+    }
+
+    const weapon = state.weapons[state.equippedWeaponIndex];
+    if (!weapon) return;
+
+    if (keys['KeyC']) {
+      if (weapon.type !== 'ranged') {
+        triggerTutorial('ranged_select', 'Selecione uma arma de fogo (Pistola/Escopeta/Metralhadora) na HUD para atirar segurando C.');
+        return;
+      }
+      if (!weapon.infinite && weapon.ammo <= 0) {
+        playTone(150, 0.09, 'square', 0.06);
+        triggerTutorial('no_ammo', 'Sem munição! Troque para uma arma branca na HUD e use apenas V.');
+        return;
+      }
+      if (!weapon.infinite) weapon.ammo--;
+      state.stats.shotsFired++;
+      p.attackTimer = 0.32;
+      playTone(weapon.explosive ? 95 : 190, 0.22, 'sawtooth', 0.12, 45);
+
+      state.projectiles.push({
+        x: p.x + p.w / 2 + p.facing * 22,
+        y: p.y + 28,
+        vx: p.facing * 680,
+        damage: weapon.damage,
+        explosive: !!weapon.explosive
+      });
+      renderHud();
+      return;
+    }
+
+    if (weapon.type !== 'melee') {
+      triggerTutorial('melee_tip', 'Você está com uma arma de fogo equipada: segure C + V para atirar, ou clique em uma arma branca na HUD para usar só V.');
+      return;
+    }
+
+    if (!weapon.infinite && weapon.durability <= 0) {
+      playTone(120, 0.15, 'square', 0.07);
+      openDialogue('ARMA QUEBRADA', `Sua ${weapon.name} quebrou! Clique na tela para abrir a HUD e escolha outra arma.`);
+      return;
+    }
+
+    p.attackTimer = 0.36;
+    state.stats.meleeSwings++;
+    playTone(210, 0.14, 'triangle', 0.09, 90);
+
+    const room = state.rooms[state.currentRoom];
+    const hitCenter = p.x + p.w / 2 + p.facing * (weapon.range * 0.65);
+    let hitAny = false;
+
+    for (const enemy of room.enemies) {
+      if (enemy.hp <= 0) continue;
+      if (Math.abs(enemy.x - hitCenter) <= weapon.range) {
+        enemy.hp -= weapon.damage;
+        enemy.hitFlash = 0.2;
+        enemy.x += p.facing * 24;
+        if (weapon.burn) enemy.burnTimer = 3.0;
+        hitAny = true;
+        if (enemy.hp <= 0) {
+          enemy.hp = 0;
+          state.stats.enemiesDefeated++;
+          playTone(110, 0.3, 'sawtooth', 0.09, 40);
+        }
+      }
+    }
+
+    if (hitAny && !weapon.infinite) {
+      weapon.durability = Math.max(0, weapon.durability - 1);
+    }
+    renderHud();
+  }
+
+  function useHealItem() {
+    if (!state || state.heals <= 0 || state.player.hp >= state.player.maxHp) return;
+    state.heals--;
+    state.stats.healsUsed++;
+    state.player.hp = Math.min(state.player.maxHp, state.player.hp + 50);
+    playTone(440, 0.2, 'sine', 0.09, 680);
+    renderHud();
+    updateHudVitals();
+  }
+
+  function damagePlayer(amount) {
+    if (!state || state.player.invulnTimer > 0) return;
+    state.player.hp = Math.max(0, state.player.hp - amount);
+    state.player.invulnTimer = 1.05;
+    state.stats.damageTaken += amount;
+    playTone(105, 0.25, 'sawtooth', 0.12, 55);
+    if (hudVisible) updateHudVitals();
+
+    if (state.player.hp <= 0) {
+      openDialogue(
+        'BRYAN FOI DERROTADO',
+        'A escuridão da casa consumiu você.',
+        () => {
+          if (state.mode === 'story') startStoryMode();
+          else if (state.mode === 'survival') startSurvivalMode();
+          else if (state.mode === 'dlc') startDlcMode();
+          else returnToTitle();
+        }
+      );
+    }
+  }
+
+  function finishStoryMode() {
+    const elapsedSec = Math.floor((performance.now() - state.stats.startTime) / 1000);
+    const mins = Math.floor(elapsedSec / 60);
+    const secs = elapsedSec % 60;
+    const isNightmare = difficulty === 'nightmare';
+    const noDamage = state.stats.damageTaken === 0;
+    const allCollectibles = state.collectiblesFound.length >= state.totalCollectibles;
+
+    let rank = 'C';
+    if (isNightmare && noDamage && elapsedSec <= 720) rank = 'S++';
+    else if (isNightmare) rank = 'S+';
+    else if (elapsedSec <= 480 && state.stats.healsUsed <= 1 && state.stats.damageTaken <= 25) rank = 'S';
+    else if (elapsedSec <= 720 && state.stats.healsUsed <= 2) rank = 'A';
+    else if (elapsedSec <= 1080) rank = 'B';
+    else if (state.stats.healsUsed > 4) rank = 'D';
+
+    const unlockedMsgs = [];
+    if (!saveData.beatenAny) {
+      saveData.beatenAny = true;
+      unlockedMsgs.push('Minigame de Sobrevivência & Minigame de Puzzles desbloqueados!');
+    }
+    if (isNightmare && !saveData.beatenNightmare) {
+      saveData.beatenNightmare = true;
+      unlockedMsgs.push('Arma Especial Desbloqueada: Lança-Granadas!');
+    }
+    if (!isNightmare && allCollectibles && !saveData.beatenNormalAllCollectibles) {
+      saveData.beatenNormalAllCollectibles = true;
+      unlockedMsgs.push('Arma Especial Desbloqueada: Faca Inquebrável Flamejante!');
+    }
+    if (rank === 'S++' && !saveData.beatenNightmareNoDamageSPlusPlus) {
+      saveData.beatenNightmareNoDamageSPlusPlus = true;
+      unlockedMsgs.push('RECOMPENSA SUPREMA (S++): Munição & Durabilidade Infinitas!');
+    }
+    persistSave();
+
+    gameMode = 'ending';
+    document.getElementById('permanent-strip').style.display = 'none';
+    document.getElementById('hud-layer').classList.remove('hud-visible');
+    document.getElementById('touch-controls').classList.remove('active-touch');
+
+    document.getElementById('ending-subtitle').textContent =
+      `MODO HISTÓRIA CONCLUÍDO (${isNightmare ? 'PESADELO' : 'NORMAL'}) — FAMÍLIA RESGATADA`;
+    document.getElementById('ending-rank').textContent = `RANQUE ${rank}`;
+    document.getElementById('ending-unlock-notice').textContent =
+      unlockedMsgs.length > 0 ? unlockedMsgs.join(' • ') : 'Continue jogando em dificuldades maiores ou colete todos os itens para novos extras.';
+
+    document.getElementById('ending-stats').innerHTML = `
+      <div><b>Tempo Total:</b> ${mins}m ${secs < 10 ? '0' : ''}${secs}s</div>
+      <div><b>Tiros Disparados:</b> ${state.stats.shotsFired}</div>
+      <div><b>Golpes Arma Branca:</b> ${state.stats.meleeSwings}</div>
+      <div><b>Curas Utilizadas:</b> ${state.stats.healsUsed}</div>
+      <div><b>Dano Recebido:</b> ${state.stats.damageTaken}</div>
+      <div><b>Coletáveis:</b> ${state.collectiblesFound.length} / ${state.totalCollectibles}</div>
+    `;
+
+    document.getElementById('ending-screen').classList.add('active');
+    playTone(440, 0.3, 'triangle', 0.1, 660);
+  }
+
+  let lastTime = performance.now();
+  let titleTime = 0;
+
+  function update(dt) {
+    if (tutorialTimer > 0) {
+      tutorialTimer -= dt;
+      if (tutorialTimer <= 0) {
+        document.getElementById('tutorial-toast').style.display = 'none';
+      }
+    }
+
+    if (gameMode === 'title') {
+      titleTime += dt;
+      return;
+    }
+
+    if (!state || dialogueOpen || gameMode === 'ending') return;
+
+    const p = state.player;
+    const room = state.rooms[state.currentRoom];
+
+    if (p.attackTimer > 0) p.attackTimer = Math.max(0, p.attackTimer - dt);
+    if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+
+    p.crouching = !!keys['ShiftLeft'] || !!keys['ShiftRight'];
+    p.aiming = !!keys['KeyC'];
+
+    if (keys['KeyZ'] && p.breath > 0) {
+      p.holdingBreath = true;
+      p.breath = Math.max(0, p.breath - 24 * dt);
+    } else {
+      p.holdingBreath = false;
+      p.breath = Math.min(100, p.breath + 18 * dt);
+    }
+
+    let moveDir = 0;
+    if (!p.hidden) {
+      if (keys['KeyA'] || keys['ArrowLeft']) moveDir -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) moveDir += 1;
+    }
+
+    if (moveDir !== 0) {
+      p.facing = moveDir;
+      const baseSpeed = p.crouching ? 68 : (p.aiming ? 75 : 112);
+      const stepStutter = 0.82 + 0.18 * Math.sin(p.walkFrame * 2.2);
+      const nextX = p.x + moveDir * baseSpeed * stepStutter * dt;
+
+      let blocked = false;
+      for (const obs of room.obstacles) {
+        if (nextX + p.w > obs.x && nextX < obs.x + obs.w && !p.crouching) {
+          blocked = true;
+        }
+      }
+
+      if (!blocked) {
+        p.x = Math.max(36, Math.min(canvas.width - 36 - p.w, nextX));
+      }
+      p.walkFrame += dt * 7.5;
+    } else {
+      p.walkFrame = 0;
+    }
+
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const proj = state.projectiles[i];
+      proj.x += proj.vx * dt;
+      let remove = proj.x < 0 || proj.x > canvas.width;
+
+      for (const enemy of room.enemies) {
+        if (enemy.hp <= 0) continue;
+        if (Math.abs(proj.x - enemy.x) < 28) {
+          enemy.hp -= proj.damage;
+          enemy.hitFlash = 0.22;
+          enemy.x += Math.sign(proj.vx) * (proj.explosive ? 45 : 18);
+          if (enemy.hp <= 0) {
+            enemy.hp = 0;
+            state.stats.enemiesDefeated++;
+          }
+          remove = true;
+          break;
+        }
+      }
+      if (remove) state.projectiles.splice(i, 1);
+    }
+
+    for (let i = state.throwables.length - 1; i >= 0; i--) {
+      const th = state.throwables[i];
+      th.x += th.vx * dt;
+      let remove = th.x < 0 || th.x > canvas.width;
+      for (const enemy of room.enemies) {
+        if (enemy.hp <= 0) continue;
+        if (Math.abs(th.x - enemy.x) < 32) {
+          enemy.stunTimer = th.stun;
+          enemy.hitFlash = 0.3;
+          enemy.x += Math.sign(th.vx) * 35;
+          playTone(170, 0.2, 'square', 0.09);
+          remove = true;
+          break;
+        }
+      }
+      if (remove) state.throwables.splice(i, 1);
+    }
+
+    for (const enemy of room.enemies) {
+      if (enemy.hp <= 0) continue;
+      if (enemy.hitFlash > 0) enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
+      if (enemy.stunTimer > 0) {
+        enemy.stunTimer = Math.max(0, enemy.stunTimer - dt);
+        continue;
+      }
+      if (enemy.burnTimer > 0) {
+        enemy.burnTimer = Math.max(0, enemy.burnTimer - dt);
+        enemy.hp -= 12 * dt;
+        if (enemy.hp <= 0) {
+          enemy.hp = 0;
+          state.stats.enemiesDefeated++;
+          continue;
+        }
+      }
+
+      const dist = (p.x + p.w / 2) - enemy.x;
+      const absDist = Math.abs(dist);
+
+      let detectRange = p.flashlight ? 380 : 250;
+      if (p.crouching) detectRange *= 0.65;
+      if (p.holdingBreath) detectRange *= 0.55;
+      if (p.hidden) detectRange = 0;
+
+      if (absDist < detectRange) {
+        enemy.facing = dist >= 0 ? 1 : -1;
+        enemy.x += enemy.facing * enemy.speed * dt;
+        if (absDist < 36) {
+          damagePlayer(enemy.damage);
+        }
+      } else {
+        enemy.x += enemy.facing * (enemy.speed * 0.35) * dt;
+        if (enemy.x < 160) enemy.facing = 1;
+        if (enemy.x > canvas.width - 120) enemy.facing = -1;
+      }
+    }
+
+    if (state.mode === 'survival') {
+      const alive = room.enemies.some(e => e.hp > 0);
+      if (!alive) {
+        if (state.wave < state.maxWaves) {
+          state.wave++;
+          room.enemies = spawnSurvivalWave(state.wave);
+          room.interactables[0].collected = false;
+          playTone(320, 0.25, 'sawtooth', 0.08, 480);
+          openDialogue(`ONDA ${state.wave} DE ${state.maxWaves}`, 'Mais criaturas invadiram a sala! Sobreviva!');
+        } else {
+          saveData.beatenSurvival = true;
+          persistSave();
+          openDialogue(
+            'MINIGAME DE SOBREVIVÊNCIA CONCLUÍDO!',
+            saveData.beatenPuzzle
+              ? 'Você venceu todas as ondas e DESBLOQUEOU a DLC Jogável da Filha!'
+              : 'Você sobreviveu a todas as ondas! Conclua também o Minigame de Puzzles para liberar a DLC.',
+            () => returnToTitle()
+          );
+        }
+      }
+    }
+
+    // Atualiza APENAS as barras numéricas de saúde/fôlego sem destruir os botões clicáveis
+    if (hudVisible) updateHudVitals();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (gameMode === 'title') {
+      drawTitleHouseScene();
+      return;
+    }
+
+    if (!state) return;
+
+    const room = state.rooms[state.currentRoom];
+    drawRoomBackground(room);
+    drawDoors(room.doors);
+    drawObstacles(room.obstacles);
+    drawInteractables(room.interactables);
+    drawEnemies(room.enemies);
+    drawPlayer(state.player);
+    drawProjectiles();
+    drawDarknessAndFlashlight();
+  }
+
+  function drawTitleHouseScene() {
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grad.addColorStop(0, '#07080a');
+    grad.addColorStop(0.65, '#15181e');
+    grad.addColorStop(1, '#0b0c0e');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = 'rgba(205, 212, 222, 0.16)';
+    ctx.beginPath();
+    ctx.arc(760, 115, 42, 0, Math.PI * 2);
+    ctx.fill();
+
+    const hx = 430;
+    const hy = 155;
+
+    ctx.fillStyle = '#111317';
+    ctx.beginPath();
+    ctx.moveTo(hx - 20, hy + 90);
+    ctx.lineTo(hx + 220, hy - 25);
+    ctx.lineTo(hx + 460, hy + 90);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#14171c';
+    ctx.fillRect(hx + 165, hy + 10, 110, 80);
+
+    ctx.fillStyle = '#191c22';
+    ctx.fillRect(hx + 20, hy + 90, 400, 225);
+
+    ctx.strokeStyle = '#0c0d10';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(hx + 20, hy + 90, 400, 225);
+
+    const flicker = 0.35 + 0.25 * Math.sin(titleTime * 4.5);
+    const windows = [
+      { x: hx + 198, y: hy + 32, w: 44, h: 42 },
+      { x: hx + 65, y: hy + 125, w: 54, h: 64 },
+      { x: hx + 320, y: hy + 125, w: 54, h: 64 },
+      { x: hx + 65, y: hy + 215, w: 54, h: 60 },
+      { x: hx + 320, y: hy + 215, w: 54, h: 60 }
+    ];
+
+    windows.forEach((win, idx) => {
+      ctx.fillStyle = idx === 0 ? `rgba(184, 29, 36, ${flicker})` : '#0b0d10';
+      ctx.fillRect(win.x, win.y, win.w, win.h);
+      ctx.strokeStyle = '#333842';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(win.x, win.y, win.w, win.h);
+      ctx.beginPath();
+      ctx.moveTo(win.x - 4, win.y + 16);
+      ctx.lineTo(win.x + win.w + 4, win.y + 24);
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = '#0d0e12';
+    ctx.fillRect(hx + 188, hy + 210, 64, 105);
+    ctx.strokeStyle = '#3c414d';
+    ctx.strokeRect(hx + 188, hy + 210, 64, 105);
+
+    ctx.fillStyle = '#0a0b0d';
+    ctx.fillRect(0, hy + 315, canvas.width, canvas.height - (hy + 315));
+    ctx.fillStyle = '#181b20';
+    for (let fx = 380; fx < 940; fx += 24) {
+      ctx.fillRect(fx, hy + 292, 6, 26);
+    }
+  }
+
+  function drawRoomBackground(room) {
+    ctx.fillStyle = room.bgTone || '#1d2025';
+    ctx.fillRect(0, 0, canvas.width, 464);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    for (let x = 40; x < canvas.width; x += 120) {
+      ctx.fillRect(x, 40, 4, 424);
+      ctx.fillRect(x + 22, 110, 46, 32);
+    }
+
+    ctx.fillStyle = '#121316';
+    ctx.fillRect(0, 452, canvas.width, 14);
+    ctx.fillStyle = '#18191d';
+    ctx.fillRect(0, 464, canvas.width, 76);
+
+    ctx.fillStyle = '#0e0f12';
+    for (let px = 0; px < canvas.width; px += 48) {
+      ctx.fillRect(px, 464, 3, 76);
+    }
+  }
+
+  function drawDoors(doors) {
+    for (const d of doors) {
+      const isLocked = d.lockedKey && !state.keys.includes(d.lockedKey);
+      ctx.fillStyle = '#0d0f12';
+      ctx.fillRect(d.x - 26, 330, 52, 134);
+      ctx.strokeStyle = isLocked ? '#8c2328' : '#4c5463';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(d.x - 26, 330, 52, 134);
+
+      ctx.fillStyle = isLocked ? '#b81d24' : '#b38b4d';
+      ctx.fillRect(d.x + 14, 398, 6, 6);
+
+      ctx.fillStyle = '#c5ccd6';
+      ctx.font = '11px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText(d.label, d.x, 318);
+      if (isLocked) {
+        ctx.fillStyle = '#e0242c';
+        ctx.fillText('[TRANCADA]', d.x, 304);
+      }
+    }
+  }
+
+  function drawObstacles(obstacles) {
+    for (const obs of obstacles) {
+      ctx.fillStyle = '#252830';
+      ctx.fillRect(obs.x, 464 - obs.h, obs.w, obs.h);
+      ctx.strokeStyle = '#3f4552';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(obs.x, 464 - obs.h, obs.w, obs.h);
+    }
+  }
+
+  function drawInteractables(items) {
+    for (const it of items) {
+      if (it.collected) continue;
+
+      if (it.type === 'npc') {
+        const isDaughter = it.subtype === 'filha';
+        const h = isDaughter ? 64 : 70;
+        ctx.fillStyle = isDaughter ? '#5e6a7d' : '#6c6375';
+        ctx.fillRect(it.x - 14, 464 - h, 28, h);
+        ctx.fillStyle = '#c7b8ad';
+        ctx.fillRect(it.x - 9, 464 - h - 16, 18, 16);
+      } else if (it.type === 'hiding_spot') {
+        ctx.fillStyle = '#1d2027';
+        ctx.fillRect(it.x - 24, 354, 48, 110);
+        ctx.strokeStyle = '#4e5869';
+        ctx.strokeRect(it.x - 24, 354, 48, 110);
+      } else {
+        ctx.fillStyle = it.type === 'collectible' ? '#9cb3c9' : (it.type.startsWith('puzzle') ? '#b38b4d' : '#c95b5b');
+        ctx.fillRect(it.x - 10, 442, 20, 20);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(it.x - 10, 442, 20, 20);
+      }
+
+      const px = state.player.x + state.player.w / 2;
+      if (Math.abs(px - it.x) < 62) {
+        ctx.fillStyle = '#f0e6d2';
+        ctx.font = 'bold 11px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText(`[ESPAÇO] ${it.label}`, it.x, 368);
+      }
+    }
+  }
+
+  function drawEnemies(enemies) {
+    for (const en of enemies) {
+      if (en.hp <= 0) continue;
+
+      ctx.save();
+      if (en.hitFlash > 0) ctx.filter = 'brightness(2.2)';
+
+      if (en.kind === 'aranha') {
+        ctx.fillStyle = '#1b1c20';
+        ctx.fillRect(en.x - 22, 434, 44, 22);
+        ctx.fillStyle = '#b81d24';
+        ctx.fillRect(en.x + en.facing * 14 - 3, 440, 4, 4);
+        ctx.fillRect(en.x + en.facing * 14 + 3, 440, 4, 4);
+        ctx.strokeStyle = '#2b2e36';
+        ctx.lineWidth = 3;
+        for (let l = -16; l <= 16; l += 10) {
+          ctx.beginPath();
+          ctx.moveTo(en.x + l, 444);
+          ctx.lineTo(en.x + l * 1.4, 464);
+          ctx.stroke();
+        }
+      } else if (en.kind === 'cao') {
+        ctx.fillStyle = '#2d2626';
+        ctx.fillRect(en.x - 24, 426, 48, 26);
+        ctx.fillRect(en.x + en.facing * 18 - 8, 414, 18, 16);
+        ctx.fillStyle = '#e0242c';
+        ctx.fillRect(en.x + en.facing * 24, 418, 4, 4);
+      } else {
+        const h = en.isBoss ? 86 : 74;
+        const w = en.isBoss ? 40 : 32;
+        ctx.fillStyle = en.isBoss ? '#3b1c20' : '#2d333b';
+        ctx.fillRect(en.x - w / 2, 464 - h, w, h);
+        ctx.fillStyle = '#7e8782';
+        ctx.fillRect(en.x - 10, 464 - h - 18, 20, 18);
+        ctx.fillStyle = '#e0242c';
+        ctx.fillRect(en.x + en.facing * 4, 464 - h - 12, 4, 4);
+      }
+
+      if (en.burnTimer > 0) {
+        ctx.fillStyle = 'rgba(235, 110, 30, 0.65)';
+        ctx.fillRect(en.x - 16, 405, 32, 55);
+      }
+
+      const bw = en.isBoss ? 70 : 42;
+      ctx.fillStyle = '#111';
+      ctx.fillRect(en.x - bw / 2, 365, bw, 5);
+      ctx.fillStyle = '#b81d24';
+      ctx.fillRect(en.x - bw / 2, 365, bw * (en.hp / en.maxHp), 5);
+
+      ctx.restore();
+    }
+  }
+
+  function drawPlayer(p) {
+    if (p.hidden) {
+      ctx.fillStyle = 'rgba(180, 195, 215, 0.5)';
+      ctx.font = '12px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText('[ESCONDIDA - ESPAÇO PARA SAIR]', p.x + p.w / 2, 342);
+      return;
+    }
+
+    const drawH = p.crouching ? p.h * 0.64 : p.h;
+    const drawY = 464 - drawH;
+    const bob = p.walkFrame > 0 ? Math.sin(p.walkFrame * 2) * 3 : 0;
+
+    ctx.save();
+    if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 16) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    ctx.fillStyle = state.mode === 'dlc' ? '#4a5568' : '#323842';
+    ctx.fillRect(p.x, drawY + bob, p.w, drawH);
+
+    ctx.fillStyle = '#c4b4a5';
+    ctx.fillRect(p.x + 6, drawY - 18 + bob, p.w - 12, 18);
+
+    const weapon = state.weapons[state.equippedWeaponIndex];
+    if (p.attackTimer > 0 && weapon && weapon.type === 'melee') {
+      ctx.fillStyle = weapon.burn ? '#e85d25' : '#9aa3b2';
+      const reach = weapon.range * 0.85;
+      const sx = p.facing === 1 ? p.x + p.w : p.x - reach;
+      ctx.fillRect(sx, drawY + 20, reach, 7);
+    } else if (p.aiming && weapon && weapon.type === 'ranged') {
+      ctx.fillStyle = '#181a1f';
+      const gx = p.facing === 1 ? p.x + p.w : p.x - 22;
+      ctx.fillRect(gx, drawY + 22, 22, 6);
+    }
+
+    ctx.restore();
+  }
+
+  function drawProjectiles() {
+    for (const pr of state.projectiles) {
+      ctx.fillStyle = pr.explosive ? '#e04f24' : '#f2d06b';
+      ctx.fillRect(pr.x - 6, pr.y - 2, 12, 4);
+    }
+    for (const th of state.throwables) {
+      ctx.fillStyle = '#b38b4d';
+      ctx.fillRect(th.x - 10, th.y - 10, 20, 20);
+    }
+  }
+
+  function drawDarknessAndFlashlight() {
+    let darkness = ROOM_DARKNESS[state.currentRoom] || 0.65;
+    if (highContrast) darkness *= 0.45;
+
+    const p = state.player;
+    const px = p.x + p.w / 2;
+    const py = 464 - (p.crouching ? p.h * 0.45 : p.h * 0.65);
+
+    ctx.save();
+    const grad = ctx.createRadialGradient(px, py, 24, px, py, p.flashlight ? 340 : 125);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0.04)');
+    grad.addColorStop(0.55, `rgba(4, 5, 7, ${darkness * 0.65})`);
+    grad.addColorStop(1, `rgba(3, 4, 6, ${Math.min(0.95, darkness + 0.12)})`);
+
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (p.flashlight && !p.hidden) {
+      const beamGrad = ctx.createLinearGradient(px, py, px + p.facing * 320, py);
+      beamGrad.addColorStop(0, 'rgba(220, 225, 210, 0.14)');
+      beamGrad.addColorStop(1, 'rgba(220, 225, 210, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(px, py - 8);
+      ctx.lineTo(px + p.facing * 320, py - 78);
+      ctx.lineTo(px + p.facing * 320, py + 78);
+      ctx.lineTo(px, py + 8);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function updateHudVitals() {
+    if (!state) return;
+    const p = state.player;
+    document.getElementById('hud-hp-text').textContent = `${Math.ceil(p.hp)}%`;
+    document.getElementById('hud-hp-bar').style.width = `${(p.hp / p.maxHp) * 100}%`;
+    document.getElementById('hud-breath-text').textContent = `${Math.ceil(p.breath)}%`;
+    document.getElementById('hud-breath-bar').style.width = `${p.breath}%`;
+  }
+
+  function renderHud() {
+    if (!state) return;
+
+    const keysContainer = document.getElementById('hud-keys');
+    if (state.keys.length === 0) {
+      keysContainer.innerHTML = '<span class="key-pill">Nenhuma chave coletada</span>';
+    } else {
+      keysContainer.innerHTML = state.keys
+        .map(k => `<span class="key-pill">${k.replace(/_/g, ' ').toUpperCase()}</span>`)
+        .join('');
+    }
+
+    const found = state.collectiblesFound.length;
+    const rem = Math.max(0, state.totalCollectibles - found);
+    document.getElementById('hud-collectibles').textContent =
+      state.totalCollectibles > 0 ? `Pegos: ${found} | Restam: ${rem}` : 'Modo Extra';
+    document.getElementById('hud-mode-tag').textContent =
+      state.mode === 'story'
+        ? (difficulty === 'nightmare' ? 'MODO PESADELO' : 'MODO NORMAL')
+        : state.mode.toUpperCase();
+
+    const invBar = document.getElementById('hud-inventory');
+    invBar.innerHTML = '';
+
+    if (state.mode === 'dlc') {
+      const objSlot = document.createElement('div');
+      objSlot.className = 'inv-slot equipped';
+      objSlot.innerHTML = `<span class="inv-slot-title">Objeto: ${state.carriedObject || 'Nenhum'}</span>
+        <span class="inv-slot-meta">Pegue cadeiras [Espaço] • Arremesse [V]</span>`;
+      invBar.appendChild(objSlot);
+    } else {
+      state.weapons.forEach((w, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'inv-slot' + (idx === state.equippedWeaponIndex ? ' equipped' : '');
+        const statText = w.type === 'ranged'
+          ? `Balas: ${w.infinite ? '∞' : `${w.ammo}/${w.maxAmmo}`} [C+V]`
+          : `Durab.: ${w.infinite ? '∞' : `${w.durability}/${w.maxDurability}`} [V]`;
+        btn.innerHTML = `<span class="inv-slot-title">[${idx + 1}] ${w.name}</span><span class="inv-slot-meta">${statText}</span>`;
+        btn.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          state.equippedWeaponIndex = idx;
+          playTone(360, 0.08, 'triangle', 0.05);
+          renderHud();
+        });
+        invBar.appendChild(btn);
+      });
+    }
+
+    const healBtn = document.createElement('button');
+    healBtn.type = 'button';
+    healBtn.className = 'inv-slot';
+    healBtn.innerHTML = `<span class="inv-slot-title" style="color:#8cd49e;">Item de Cura (${state.heals})</span>
+      <span class="inv-slot-meta">Clique aqui para curar +50</span>`;
+    healBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      useHealItem();
+    });
+    invBar.appendChild(healBtn);
+
+    updateHudVitals();
+  }
+
+  function openDialogue(speaker, text, onClose = null) {
+    dialogueOpen = true;
+    currentDialogue = { onClose };
+    const box = document.getElementById('dialogue-box');
+    document.getElementById('dialogue-speaker').textContent = speaker;
+    document.getElementById('dialogue-text').textContent = text;
+    const actions = document.getElementById('dialogue-actions');
+    actions.innerHTML = '';
+
+    const okBtn = document.createElement('button');
+    okBtn.className = 'btn-small';
+    okBtn.textContent = 'Continuar [Espaço]';
+    okBtn.onclick = () => advanceDefaultDialogue();
+    actions.appendChild(okBtn);
+
+    box.style.display = 'block';
+    speakText(`${speaker}. ${text}`);
+  }
+
+  function openPuzzleDialogue(speaker, text, choices) {
+    dialogueOpen = true;
+    currentDialogue = { isChoice: true };
+    const box = document.getElementById('dialogue-box');
+    document.getElementById('dialogue-speaker').textContent = speaker;
+    document.getElementById('dialogue-text').textContent = text;
+    const actions = document.getElementById('dialogue-actions');
+    actions.innerHTML = '';
+
+    choices.forEach(ch => {
+      const b = document.createElement('button');
+      b.className = 'btn-small';
+      b.textContent = ch.label;
+      b.onclick = () => {
+        closeDialogueBox();
+        ch.action();
+      };
+      actions.appendChild(b);
+    });
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'btn-small';
+    cancelBtn.textContent = 'Afastar-se';
+    cancelBtn.onclick = () => closeDialogueBox();
+    actions.appendChild(cancelBtn);
+
+    box.style.display = 'block';
+    speakText(`${speaker}. ${text}`);
+  }
+
+  function closeDialogueBox() {
+    dialogueOpen = false;
+    document.getElementById('dialogue-box').style.display = 'none';
+  }
+
+  function advanceDefaultDialogue() {
+    if (!dialogueOpen) return;
+    if (currentDialogue && currentDialogue.isChoice) return;
+    const cb = currentDialogue ? currentDialogue.onClose : null;
+    closeDialogueBox();
+    if (cb) cb();
+  }
+
+  function updateRoomStrip() {
+    const name = ROOM_NAMES[state.currentRoom] || state.currentRoom.toUpperCase();
+    document.getElementById('room-indicator').textContent = name;
+  }
+
+  function hideAllScreens() {
+    document.querySelectorAll('.overlay-screen').forEach(s => s.classList.remove('active'));
+  }
+
+  function returnToTitle() {
+    gameMode = 'title';
+    hudVisible = false;
+    closeDialogueBox();
+    hideAllScreens();
+    document.getElementById('permanent-strip').style.display = 'none';
+    document.getElementById('hud-layer').classList.remove('hud-visible');
+    document.getElementById('touch-controls').classList.remove('active-touch');
+    document.getElementById('title-screen').classList.add('active');
+    refreshMenuUnlocks();
+  }
+
+  function startStoryMode() {
+    initAudio();
+    state = createInitialStoryState();
+    gameMode = 'story';
+    hudVisible = false;
+    hideAllScreens();
+    updateHudVisibility();
+    updateRoomStrip();
+    document.getElementById('permanent-strip').style.display = 'block';
+    document.getElementById('touch-controls').classList.add('active-touch');
+
+    openDialogue(
+      'PRÓLOGO — THE EVIL HOUSE',
+      'Sua filha foi até a casa do namorado e desapareceu sem deixar respostas. Feche este aviso (Espaço), clique na tela para abrir sua HUD e clique na arma desejada (ou use as teclas 1, 2, 3).'
+    );
+  }
+
+  function startSurvivalMode() {
+    initAudio();
+    state = createSurvivalState();
+    gameMode = 'survival';
+    hudVisible = true;
+    hideAllScreens();
+    updateHudVisibility();
+    document.getElementById('room-indicator').textContent = 'MINIGAME: SOBREVIVÊNCIA';
+    document.getElementById('permanent-strip').style.display = 'block';
+    document.getElementById('touch-controls').classList.add('active-touch');
+    openDialogue('MINIGAME DE SOBREVIVÊNCIA', 'Sobreviva às 3 ondas de criaturas da mansão!');
+  }
+
+  function startPuzzleMode() {
+    initAudio();
+    state = createPuzzleMinigameState();
+    gameMode = 'puzzle';
+    hudVisible = false;
+    hideAllScreens();
+    updateHudVisibility();
+    document.getElementById('room-indicator').textContent = 'MINIGAME: PUZZLES';
+    document.getElementById('permanent-strip').style.display = 'block';
+    document.getElementById('touch-controls').classList.add('active-touch');
+    openDialogue('MINIGAME DE PUZZLES', 'Resolva os enigmas de todas as 3 salas para desbloquear a DLC Jogável da Filha.');
+  }
+
+  function startDlcMode() {
+    initAudio();
+    state = createDaughterDlcState();
+    gameMode = 'dlc';
+    hudVisible = true;
+    hideAllScreens();
+    updateHudVisibility();
+    document.getElementById('room-indicator').textContent = 'DLC: A HISTÓRIA DA FILHA';
+    document.getElementById('permanent-strip').style.display = 'block';
+    document.getElementById('touch-controls').classList.add('active-touch');
+    openDialogue('DLC — O PASSADO DA FILHA', 'Esconda-se em armários/mesas [Espaço] e arremesse cadeiras ou vasos [V]!');
+  }
+
+  function refreshMenuUnlocks() {
+    const btnSurv = document.getElementById('btn-minigame-survival');
+    const lockSurv = document.getElementById('lock-survival');
+    btnSurv.disabled = !saveData.beatenAny;
+    lockSurv.textContent = saveData.beatenAny ? 'Liberado' : 'Zere a História';
+
+    const btnPuz = document.getElementById('btn-minigame-puzzle');
+    const lockPuz = document.getElementById('lock-puzzle');
+    btnPuz.disabled = !saveData.beatenAny;
+    lockPuz.textContent = saveData.beatenAny ? 'Liberado' : 'Zere a História';
+
+    const dlcReady = saveData.beatenSurvival && saveData.beatenPuzzle;
+    const btnDlc = document.getElementById('btn-dlc-daughter');
+    const lockDlc = document.getElementById('lock-dlc');
+    btnDlc.disabled = !dlcReady;
+    lockDlc.textContent = dlcReady ? 'Liberado' : 'Zere os 2 Minigames';
+
+    const list = document.getElementById('unlocks-status-list');
+    if (list) {
+      list.innerHTML = `
+        • <b>Minigame de Sobrevivência:</b> ${saveData.beatenAny ? '<span style="color:#8cd49e;">DESBLOQUEADO</span>' : 'Zere o Modo História'}<br>
+        • <b>Minigame de Puzzles:</b> ${saveData.beatenAny ? '<span style="color:#8cd49e;">DESBLOQUEADO</span>' : 'Zere o Modo História'}<br>
+        • <b>DLC Jogável da Filha:</b> ${dlcReady ? '<span style="color:#8cd49e;">DESBLOQUEADO</span>' : 'Zere os dois Minigames acima'}<br>
+        • <b>Lança-Granadas (Finito):</b> ${saveData.beatenNightmare ? '<span style="color:#8cd49e;">DESBLOQUEADO</span>' : 'Zere no Modo Pesadelo'}<br>
+        • <b>Faca Inquebrável Flamejante:</b> ${saveData.beatenNormalAllCollectibles ? '<span style="color:#8cd49e;">DESBLOQUEADO</span>' : 'Pegue todos os coletáveis e zere no Modo Normal'}<br>
+        • <b>Munição &amp; Durabilidade Infinitas:</b> ${saveData.beatenNightmareNoDamageSPlusPlus ? '<span style="color:#8cd49e;">DESBLOQUEADO</span>' : 'Tire Ranque S++ no Modo Pesadelo (sem dano)'}
+      `;
+    }
+  }
+
+  function buildConceptArtGallery() {
+    const gallery = document.getElementById('concept-gallery');
+    const arts = [
+      {
+        title: '01. Bryan (O Pai)',
+        desc: 'Protagonista determinado, movimentação pesada e lanterna tática em corredores estreitos.',
+        draw: (c) => {
+          c.fillStyle = '#14171c'; c.fillRect(0, 0, 220, 110);
+          c.fillStyle = '#323842'; c.fillRect(94, 34, 32, 66);
+          c.fillStyle = '#c4b4a5'; c.fillRect(100, 18, 20, 16);
+          c.fillStyle = 'rgba(220,225,210,0.22)';
+          c.beginPath(); c.moveTo(126, 52); c.lineTo(220, 20); c.lineTo(220, 88); c.fill();
+        }
+      },
+      {
+        title: '02. A Casa Macabra',
+        desc: 'Paleta acinzentada e sombria inspirada em terror psicológico 2D pixel art.',
+        draw: (c) => {
+          c.fillStyle = '#0d0f13'; c.fillRect(0, 0, 220, 110);
+          c.fillStyle = '#1d2026'; c.fillRect(55, 35, 110, 65);
+          c.fillStyle = '#121418';
+          c.beginPath(); c.moveTo(45, 35); c.lineTo(110, 8); c.lineTo(175, 35); c.fill();
+          c.fillStyle = '#b81d24'; c.fillRect(102, 18, 16, 12);
+        }
+      },
+      {
+        title: '03. O Namorado Mutado (Chefe)',
+        desc: 'Infectado pelo vírus da casa; força letal, postura curvada e olhos rubros.',
+        draw: (c) => {
+          c.fillStyle = '#151215'; c.fillRect(0, 0, 220, 110);
+          c.fillStyle = '#3b1c20'; c.fillRect(90, 24, 40, 78);
+          c.fillStyle = '#7e8782'; c.fillRect(98, 8, 22, 18);
+          c.fillStyle = '#e0242c'; c.fillRect(104, 14, 4, 4); c.fillRect(112, 14, 4, 4);
+        }
+      },
+      {
+        title: '04. Criaturas & Cão Infectado',
+        desc: 'Aranhas gigantes nas sombras e o cão da família patrulhando o porão.',
+        draw: (c) => {
+          c.fillStyle = '#111317'; c.fillRect(0, 0, 220, 110);
+          c.fillStyle = '#2d2626'; c.fillRect(45, 62, 46, 24);
+          c.fillStyle = '#e0242c'; c.fillRect(84, 56, 4, 4);
+          c.fillStyle = '#1c1e24'; c.fillRect(135, 68, 42, 20);
+          c.fillStyle = '#b81d24'; c.fillRect(142, 74, 4, 4); c.fillRect(150, 74, 4, 4);
+        }
+      }
+    ];
+
+    gallery.innerHTML = '';
+    arts.forEach(art => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      const cv = document.createElement('canvas');
+      cv.width = 220;
+      cv.height = 110;
+      cv.style.width = '100%';
+      cv.style.border = '1px solid #2c313a';
+      cv.style.marginBottom = '6px';
+      art.draw(cv.getContext('2d'));
+      card.appendChild(cv);
+      const h4 = document.createElement('h4');
+      h4.textContent = art.title;
+      const p = document.createElement('p');
+      p.style.margin = '0';
+      p.style.fontSize = '0.8rem';
+      p.textContent = art.desc;
+      card.appendChild(h4);
+      card.appendChild(p);
+      gallery.appendChild(card);
+    });
+  }
+
+  document.getElementById('btn-start-story').onclick = startStoryMode;
+  document.getElementById('btn-minigame-survival').onclick = startSurvivalMode;
+  document.getElementById('btn-minigame-puzzle').onclick = startPuzzleMode;
+  document.getElementById('btn-dlc-daughter').onclick = startDlcMode;
+
+  document.getElementById('btn-options').onclick = () => {
+    refreshMenuUnlocks();
+    document.getElementById('options-screen').classList.add('active');
+  };
+  document.getElementById('btn-close-options').onclick = () => {
+    document.getElementById('options-screen').classList.remove('active');
+  };
+
+  document.getElementById('btn-concept-art').onclick = () => {
+    buildConceptArtGallery();
+    document.getElementById('art-screen').classList.add('active');
+  };
+  document.getElementById('btn-close-art').onclick = () => {
+    document.getElementById('art-screen').classList.remove('active');
+  };
+
+  document.getElementById('opt-diff-normal').onclick = () => {
+    difficulty = 'normal';
+    document.getElementById('difficulty-label').textContent = '[Normal]';
+    document.getElementById('opt-diff-desc').textContent = 'Normal: Equilíbrio clássico de munição, durabilidade e dano.';
+  };
+  document.getElementById('opt-diff-nightmare').onclick = () => {
+    difficulty = 'nightmare';
+    document.getElementById('difficulty-label').textContent = '[Pesadelo]';
+    document.getElementById('opt-diff-desc').textContent = 'Pesadelo: Inimigos mais letais, recursos escassos. Necessário para Ranques S+ e S++.';
+  };
+
+  document.getElementById('opt-sound').onchange = (e) => { soundEnabled = e.target.checked; };
+  document.getElementById('opt-tts').onchange = (e) => { ttsEnabled = e.target.checked; };
+  document.getElementById('opt-contrast').onchange = (e) => { highContrast = e.target.checked; };
+
+  document.getElementById('btn-hud-pause').onclick = (e) => {
+    e.stopPropagation();
+    returnToTitle();
+  };
+  document.getElementById('btn-restart-ending').onclick = () => startStoryMode();
+  document.getElementById('btn-home-ending').onclick = () => returnToTitle();
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  refreshMenuUnlocks();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
