@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Futebol de Rua — Edição Gelo & Realista</title>
+<style>
+:root{--bg:#101820;--panel:#172630;--ink:#f4f7f8;--muted:#b9c8cc;--gold:#ffd54a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#243b45,#0b1218 70%);color:var(--ink);font-family:system-ui,Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:12px}
+.wrap{width:min(1440px,100%)}header{text-align:center;margin-bottom:10px}h1{margin:0;font-size:clamp(25px,4vw,42px);letter-spacing:1px}header p{margin:4px;color:var(--muted)}
+.panel{background:#172630;border:1px solid #45616b;border-radius:18px;padding:clamp(12px,2vw,20px);box-shadow:0 14px 40px #0007}
+.hidden{display:none!important}.choose{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}.team{border:3px solid transparent;border-radius:15px;padding:18px;text-align:center;cursor:pointer;background:#233944;color:white;min-height:135px}.team.selected{border-color:var(--gold);background:#304b55}.team b{display:block;font-size:23px}.team small{color:#d5e2e5}.team .emoji{font-size:38px}
+button{border:0;border-radius:12px;padding:13px 18px;background:var(--gold);color:#1a2428;font-weight:800;font-size:16px;cursor:pointer}button:focus-visible,.team:focus-visible{outline:3px solid white;outline-offset:3px}.secondary{background:#34505b;color:white}.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.instructions{line-height:1.55;color:#e1ebed}.instructions kbd{background:#0a151b;border:1px solid #78909a;border-radius:5px;padding:2px 7px;color:white}
+.hud{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:9px}.score{font-size:22px;font-weight:900}.pill{background:#0c171d;border:1px solid #48616a;border-radius:10px;padding:7px 11px;font-weight:700}
+canvas{width:100%;height:auto;display:block;background:#1a3626;border:3px solid #d9e5d9;border-radius:12px;touch-action:none;cursor:crosshair}
+#message{min-height:28px;text-align:center;color:#ffe27a;font-weight:800;padding:5px}
+.mobile{display:none;justify-content:space-between;align-items:center;margin-top:10px;gap:10px}.pad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,45px);gap:4px}.pad button,.actions button{padding:5px;font-size:20px;background:#34505b;color:white;touch-action:none}.pad button:nth-child(1){grid-column:2}.pad button:nth-child(2){grid-column:1;grid-row:2}.pad button:nth-child(3){grid-column:2;grid-row:2}.pad button:nth-child(4){grid-column:3;grid-row:2}.actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.actions button{font-size:13px;min-width:68px}
+@media(max-width:650px){body{padding:7px}.mobile{display:flex}.choose{gap:7px}.team{padding:12px 5px}.team b{font-size:18px}.score{font-size:18px}}
+</style></head>
+<body><main class="wrap">
+<header><h1>⚽ FUTEBOL DE RUA • EDIÇÃO GELO</h1><p>Cristiano Kraemer • Rua de baixo x Rua de cima</p></header>
+<section id="home" class="panel">
+<h2>Escolha sua tropa</h2>
+<div class="choose">
+<div id="bart" class="team selected" role="button" tabindex="0"><div class="emoji">🔴⚽</div><b>Tropa do Bart</b><small>Rua de baixo</small></div>
+<div id="tope" class="team" role="button" tabindex="0"><div class="emoji">🔵⚽</div><b>Tropa do Toperinha</b><small>Rua de cima</small></div>
+</div>
+<div class="instructions"><b>Como jogar</b><br>• Mova seu jogador com as teclas <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> (ou setas).<br>• <kbd>Clique Esquerdo</kbd> (ou <kbd>ESPAÇO</kbd>) chute normal.<br>• <kbd>Clique Direito</kbd> (ou <kbd>E</kbd>) bote para roubar a bola.<br>• <kbd>Q</kbd> ❄️ **Super Power Gelo**: Chute congelante que congela adversários!<br>• <kbd>L</kbd> pedalada (finta).<br>• <kbd>C</kbd> alternar câmera eFootball e Estática. Traves e paredes com colisão sólida!</div>
+<div class="row" style="margin-top:16px"><button id="play">JOGAR</button><button class="secondary" id="credits">Créditos</button></div>
+<p id="creditText" class="hidden" style="text-align:center">Criado por Ezequiel e IA.</p>
+</section>
+<section id="game" class="panel hidden">
+<div class="hud"><span class="pill" id="teams">BART x TOPERINHA</span><span class="score" id="score">0 × 0</span><span class="pill" id="clock">01:30</span></div>
+<canvas id="field" width="1400" height="840" aria-label="Campo de futebol com colisão e gelo"></canvas>
+<div id="message" aria-live="polite">Pegue a bola e faça o gol!</div>
+<div class="mobile">
+<div class="pad"><button data-key="w">↑</button><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
+<div class="actions"><button data-key="e">E • BOTE</button><button data-key="l">L • FINTA</button><button data-key="space">ESPAÇO • CHUTE</button><button data-key="q">Q • GELO</button></div>
+</div>
+<div class="row"><button class="secondary" id="camBtn">Câmera (C)</button><button class="secondary" id="instructionsBtn">Instruções</button><button class="secondary" id="quit">Voltar ao início</button></div>
+</section>
+<section id="end" class="panel hidden" style="text-align:center">
+<h2 id="resultTitle">Fim de jogo!</h2><p id="result"></p><div style="font-size:64px;margin:12px">🥤 🥩</div><h3>COCA-COLA + PICANHA MOFADA</h3><p id="loser"></p><div class="row"><button id="again">Jogar novamente</button><button class="secondary" id="homeBtn">Voltar ao início</button></div>
+</section></main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), home=$('home'),game=$('game'),end=$('end'),canvas=$('field'),ctx=canvas.getContext('2d');
+let chosen='bart',players=[],ball={},score=[0,0],time=90,running=false,last=0,red=[false,false,false,false],foulLock=0,shotLock=0,stealLock=0,tackleLock=0,keys={},messageTimer=0,raf,camMode=0;
+let iceTraps=[]; // Armazena efeitos de gelo no campo
+const W=1400,H=840,CX=W/2,CY=H/2,GOAL_TOP=335,GOAL_BOT=505,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+let cam = { x: CX, y: CY, zoom: 1.18, tilt: 0.82, fov: 1280 };
+
+$('bart').onclick=()=>select('bart');$('tope').onclick=()=>select('tope');
+function select(t){chosen=t;$('bart').classList.toggle('selected',t==='bart');$('tope').classList.toggle('selected',t==='tope')}
+['bart','tope'].forEach(id=>$(id).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(id)}});
+$('credits').onclick=()=>$('creditText').classList.toggle('hidden');
+$('play').onclick=start;$('again').onclick=start;$('homeBtn').onclick=goHome;$('quit').onclick=goHome;
+$('camBtn').onclick=toggleCam;
+$('instructionsBtn').onclick=()=>say('WASD move • Esq. chute • Dir. bote • Q Power Gelo • L pedalada • C câmera.',4);
+
+function toggleCam(){
+  camMode = (camMode + 1) % 2;
+  say(camMode === 0 ? '📷 Câmera eFootball (Dinâmica)' : '📷 Câmera Estática (TV)', 1.5);
+}
+
+function goHome(){running=false;cancelAnimationFrame(raf);game.classList.add('hidden');end.classList.add('hidden');home.classList.remove('hidden')}
+function say(s,secs=2){$('message').textContent=s;messageTimer=secs}
+
+function start(){
+  home.classList.add('hidden');end.classList.add('hidden');game.classList.remove('hidden');
+  score=[0,0];time=90;red=[false,false,false,false];foulLock=0;stealLock=0;tackleLock=0;iceTraps=[];
+  let userTeam=chosen==='bart'?0:1;
+  players=[
+   {x:userTeam===0?360:1040,y:CY,team:userTeam,user:true,vx:0,vy:0,number:10,frozen:0},
+   {x:userTeam===0?270:1130,y:265,team:userTeam,user:false,vx:0,vy:0,number:7,frozen:0},
+   {x:userTeam===0?1040:360,y:295,team:1-userTeam,user:false,vx:0,vy:0,number:9,frozen:0},
+   {x:userTeam===0?1105:295,y:565,team:1-userTeam,user:false,vx:0,vy:0,number:11,frozen:0}
+  ];
+  ball={x:CX,y:CY,z:9,vx:0,vy:0,vz:0,owner:-1,spin:0,isIce:false};
+  cam.x = CX; cam.y = CY;
+  $('teams').textContent=(userTeam===0?'BART':'TOPERINHA')+' x '+(userTeam===0?'TOPERINHA':'BART');
+  $('score').textContent='0 × 0';
+  say('Pegue a bola e faça o gol! Aperte Q para POWER GELO!',3);
+  running=true;last=performance.now();raf=requestAnimationFrame(loop);
+}
+
+function nearest(){
+  if(shotLock>0 || ball.z > 32) return -1;
+  let n=-1,d=36;
+  players.forEach((p,i)=>{if(red[i]||p.frozen>0)return;let z=Math.hypot(p.x-ball.x,p.y-ball.y);if(z<d){d=z;n=i}});
+  return n;
+}
+function isUp(){return keys['w']||keys['W']||keys['ArrowUp']}
+function isDown(){return keys['s']||keys['S']||keys['ArrowDown']}
+function isLeft(){return keys['a']||keys['A']||keys['ArrowLeft']}
+function isRight(){return keys['d']||keys['D']||keys['ArrowRight']}
+
+function tackle(){
+ if(!running)return;
+ const p=players.find(p=>p.user),pi=players.indexOf(p);
+ if(!p||red[pi]||p.frozen>0)return;
+ if(ball.owner===pi){say('Você já está com a bola!');return}
+ if(tackleLock>0)return;
+ tackleLock=0.65;
+ let dx=(isRight()?1:0)-(isLeft()?1:0);
+ let dy=(isDown()?1:0)-(isUp()?1:0);
+ if(dx===0&&dy===0){dx=ball.x-p.x;dy=ball.y-p.y}
+ let len=Math.hypot(dx,dy)||1;
+ p.x=clamp(p.x+(dx/len)*38,30,W-30);
+ p.y=clamp(p.y+(dy/len)*38,40,H-40);
+
+ const distBall=Math.hypot(p.x-ball.x,p.y-ball.y);
+ const carrier=ball.owner>=0?players[ball.owner]:null;
+ const distCarrier=carrier?Math.hypot(p.x-carrier.x,p.y-carrier.y):999;
+
+ if((distBall<75 && ball.z < 35)||(carrier&&carrier.team!==p.team&&distCarrier<78)){
+  ball.owner=pi;
+  ball.vx=0;ball.vy=0;ball.vz=0;ball.z=9;ball.isIce=false;
+  stealLock=0.85;
+  say('🦾 BOTE CERTEIRO! Você roubou a bola!',1.8);
+ }else{
+  say('Bote no vazio! Chegue mais perto.',1.2);
+ }
+}
+
+function kick(power, isIceShot = false){
+ if(!running)return;
+ const p=players.find(p=>p.user),pi=players.indexOf(p);
+ if(!p||red[pi]||p.frozen>0)return;
+ const close=Math.hypot(p.x-ball.x,p.y-ball.y)<64 && ball.z < 36;
+ if(ball.owner!==pi&&!close){say('Chegue perto da bola para chutar!');return}
+ let goalDir=p.team===0?1:-1;
+ let dx=isRight()?1:isLeft()?-1:goalDir;
+ let dy=isDown()?0.55:isUp()?-0.55:clamp((CY-p.y)/400,-0.32,0.32);
+ if(dx!==goalDir)dy=isDown()?0.7:isUp()?-0.7:0;
+ let len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;
+ ball.owner=-1;ball.x=p.x+dx*34;ball.y=p.y+dy*34;ball.z=11;
+ 
+ let speed=isIceShot?1400:(power?1250:780);
+ ball.vx=dx*speed;ball.vy=dy*speed;
+ ball.vz=isIceShot?80:(power?195:145);
+ ball.isIce=isIceShot;
+ shotLock=.28;
+ 
+ if(isIceShot){
+  say('❄️ SUPER POWER GELO DISPARADO!',1.8);
+  iceTraps.push({x: ball.x, y: ball.y, radius: 90, time: 4.5});
+ } else {
+  say(power?'💥 POWER SHOT!!!':'⚽ CHUTE!',1.5);
+ }
+}
+
+function pedal(){if(!running)return;let p=players.find(p=>p.user);if(p.frozen>0)return;if(ball.owner===players.indexOf(p)){p.x=clamp(p.x+(p.team===0?34:-34),30,W-30);ball.x=p.x+(p.team===0?20:-20);stealLock=0.5;say('PEDALADA! ⚡',1)}else say('Pedalada: domine a bola primeiro!')}
+function foul(team){if(foulLock>0||red[team])return;red[team]=true;foulLock=8;let offender=players.findIndex(p=>p.team===team&&!p.user);if(offender<0)offender=players.findIndex(p=>p.team===team);if(offender>=0)players[offender].x=team===0?40:W-40;say('🟥 CARTÃO VERMELHO! Falta sem bola!',3)}
+function loop(now){if(!running)return;let dt=Math.min(.035,(now-last)/1000);last=now;update(dt);drawScene(dt);raf=requestAnimationFrame(loop)}
+
+function update(dt){
+ time-=dt;if(time<=0){time=0;finish();return}
+ if(foulLock>0)foulLock-=dt;
+ if(shotLock>0)shotLock-=dt;
+ if(stealLock>0)stealLock-=dt;
+ if(tackleLock>0)tackleLock-=dt;
+ if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)$('message').textContent='';}
+
+ // Atualiza efeitos de gelo no campo
+ iceTraps.forEach(trap => trap.time -= dt);
+ iceTraps = iceTraps.filter(trap => trap.time > 0);
+
+ let owner=ball.owner;
+ players.forEach((p,i)=>{
+  if(red[i])return;
+  
+  // Controle de congelamento pelo Gelo
+  if(p.frozen > 0){
+   p.frozen -= dt;
+   p.vx = 0; p.vy = 0;
+   return;
+  }
+
+  // Verificar se pisou em armadilha de gelo
+  iceTraps.forEach(trap => {
+   if(Math.hypot(p.x - trap.x, p.y - trap.y) < trap.radius){
+    p.frozen = 2.2; // Congelado por 2.2 segundos
+    say(p.user ? '❄️ Você foi congelado pelo gelo!' : `Jogador #${p.number} congelou!`, 1.2);
+   }
+  });
+
+  let dx=0,dy=0;
+  if(p.user){if(isLeft())dx--;if(isRight())dx++;if(isUp())dy--;if(isDown())dy++}
+  else{
+   let targetX,targetY;
+   if(owner===i){
+    targetX=p.team===0?1230:170;
+    targetY=clamp(p.y,340,500);
+    let defender=players.find(o=>o.team!==p.team&&!red[players.indexOf(o)]&&Math.hypot(o.x-p.x,o.y-p.y)<150);
+    if(defender){targetY=defender.y>CY?330:510}
+   }
+   else if(owner>=0&&players[owner].team!==p.team){targetX=players[owner].x;targetY=players[owner].y}
+   else if(owner===-1){targetX=ball.x;targetY=ball.y}
+   else {targetX=p.team===0?960:440;targetY=i%2?285:555}
+   let vx=targetX-p.x,vy=targetY-p.y,d=Math.hypot(vx,vy)||1;dx=vx/d;dy=vy/d;
+  }
+  let len=Math.hypot(dx,dy);
+  if(len>0){
+   let spd=p.user?310:(owner===i?225:200);
+   p.vx = dx/len*spd;
+   p.vy = dy/len*spd;
+   p.x+=p.vx*dt;
+   p.y+=p.vy*dt;
+  } else {
+   p.vx = 0; p.vy = 0;
+  }
+  p.x=clamp(p.x,30,W-30);p.y=clamp(p.y,40,H-40);
+ });
+
+ if(ball.owner>=0&&stealLock<=0&&shotLock<=0){
+  let carrier=players[ball.owner];
+  for(let i=0;i<players.length;i++){
+   let p=players[i];
+   if(red[i]||p.frozen>0||p.team===carrier.team)continue;
+   if(Math.hypot(p.x-ball.x,p.y-ball.y)<30){
+    ball.owner=i;
+    stealLock=0.8;
+    ball.isIce=false;
+    say(p.user?'🦾 Você tomou a bola na dividida!':'O adversário roubou a bola!',1.2);
+    break;
+   }
+  }
+ }
+
+ for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
+  let a=players[i],b=players[j];if(red[i]||red[j])continue;
+  let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+  if(d<38){
+   if(d===0){dx=(i+j)%2?1:-1;dy=0;d=1;}
+   let ballFarA=Math.hypot(a.x-ball.x,a.y-ball.y)>56;
+   let ballFarB=Math.hypot(b.x-ball.x,b.y-ball.y)>56;
+   if(a.team!==b.team&&d<28&&ball.owner!==i&&ball.owner!==j&&ballFarA&&ballFarB&&foulLock<=0){foul(a.team);}
+   let push=(38-d)/2,ux=dx/d,uy=dy/d;
+   a.x=clamp(a.x-ux*push,30,W-30);a.y=clamp(a.y-uy*push,40,H-40);
+   b.x=clamp(b.x+ux*push,30,W-30);b.y=clamp(b.y+uy*push,40,H-40);
+  }
+ }
+
+ if(ball.owner<0){let n=nearest();if(n>=0){ball.owner=n;ball.vx*=.2;ball.vy*=.2;ball.vz=0;ball.z=9;stealLock=0.45;say(players[n].user?'Você dominou a bola!':'Disputa pela bola!',.8)}}
+ if(ball.owner>=0){
+  let p=players[ball.owner];
+  ball.x=p.x+(p.team===0?19:-19);
+  ball.y=p.y+5;
+  ball.z=9;
+  ball.spin += Math.hypot(p.vx, p.vy) * dt * 0.06;
+  if(!p.user){
+   let goalX=p.team===0?W-22:22;
+   let distGoal=Math.abs(goalX-p.x);
+   let inRange=distGoal<480;
+   let shootChance=distGoal<310?dt*2.4:dt*1.1;
+   if(inRange&&Math.random()<shootChance){
+    let aimY=(GOAL_TOP+20)+Math.random()*((GOAL_BOT-GOAL_TOP)-40);
+    let dx=goalX-p.x,dy=aimY-p.y,d=Math.hypot(dx,dy)||1;
+    dx/=d;dy/=d;
+    ball.owner=-1;
+    ball.x=p.x+dx*34;
+    ball.y=p.y+dy*34;
+    ball.z=11;
+    ball.isIce=false;
+    let power=distGoal<320?1050:860;
+    ball.vx=dx*power;
+    ball.vy=dy*power;
+    ball.vz=140;
+    shotLock=0.3;
+    say('⚡ CHUTE DO BOT!',1.1);
+   }
+  }
+ }else{
+  ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+  ball.z+=ball.vz*dt;
+  ball.vz-=620*dt;
+  if(ball.z<=9){
+    ball.z=9;
+    if(Math.abs(ball.vz)>45) ball.vz*=-0.55;
+    else ball.vz=0;
+  }
+  ball.spin += Math.hypot(ball.vx, ball.vy) * dt * 0.06;
+  ball.vx*=Math.pow(.987,dt*60);ball.vy*=Math.pow(.987,dt*60);
+
+  // --- COLISÃO SÓLIDA COM AS PAREDES E TRAVES (SEM ATRAVESSAR) ---
+  // Paredes superior e inferior
+  if(ball.y <= 25){ ball.y = 25; ball.vy *= -0.85; }
+  if(ball.y >= H - 25){ ball.y = H - 25; ball.vy *= -0.85; }
+
+  // Paredes laterais e verificação de Gol com colisão correta nas traves
+  if(ball.x <= 25){
+    if(ball.y >= GOAL_TOP && ball.y <= GOAL_BOT && ball.z <= 65){
+      // Gol do time 1 (Toperinha)
+      score[1]++; $('score').textContent=score[0]+' × '+score[1];
+      say('⚽ GOOOOOL DA TROPA DO TOPERINHA!',2.2);
+      resetBall();
+    } else {
+      // Bateu na trave ou na parede lateral esquerda
+      ball.x = 25; ball.vx *= -0.85;
+    }
+  } else if(ball.x >= W - 25){
+    if(ball.y >= GOAL_TOP && ball.y <= GOAL_BOT && ball.z <= 65){
+      // Gol do time 0 (Bart)
+      score[0]++; $('score').textContent=score[0]+' × '+score[1];
+      say('⚽ GOOOOOL DA TROPA DO BART!',2.2);
+      resetBall();
+    } else {
+      // Bateu na trave ou na parede lateral direita
+      ball.x = W - 25; ball.vx *= -0.85;
+    }
+  }
+ }
+}
+
+function resetBall(){
+  ball={x:CX,y:CY,z:9,vx:0,vy:0,vz:0,owner:-1,spin:0,isIce:false};
+  players.forEach((p,i)=>{p.x=(p.team===0?340:1060)+(i%2?60:-30);p.y=i%2?265:575; p.frozen=0;});
+}
+
+function finish(){
+  running=false;game.classList.add('hidden');end.classList.remove('hidden');
+  let my=chosen==='bart'?0:1,won=score[my]>score[1-my],draw=score[0]===score[1];
+  $('resultTitle').textContent=draw?'EMPATE!':won?'🏆 SUA TROPA VENCEU!':'FIM DE JOGO!';
+  $('result').textContent='Placar final: '+score[0]+' × '+score[1]+'.';
+  $('loser').textContent=draw?'Empate: fica para a revanche!':won?'A outra tropa paga a Coca!':'Sua tropa perdeu: hora de pagar a Coca!';
+}
+
+// --- MOTOR DE PROJEÇÃO 3D & GRÁFICOS REALISTAS ---
+function project(wx, wy, wz = 0) {
+  const rx = (wx - cam.x);
+  const ry = (wy - cam.y);
+  const depth = ry * 0.48;
+  const scale = cam.fov / (cam.fov + depth);
+  const sx = CX + (rx * cam.zoom) * scale;
+  const sy = CY + ((ry * cam.tilt - wz) * cam.zoom) * scale;
+  return { x: sx, y: sy, s: scale };
+}
+
+function drawLine3D(x1, y1, z1, x2, y2, z2) {
+  const p1 = project(x1, y1, z1);
+  const p2 = project(x2, y2, z2);
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.stroke();
+}
+
+function drawPoly3D(pts, fill, stroke, lineWidth = 2) {
+  ctx.beginPath();
+  pts.forEach((pt, idx) => {
+    const p = project(pt[0], pt[1], pt[2] || 0);
+    if (idx === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+}
+
+function drawGoal3D(isRight, backOnly) {
+  const xLine = isRight ? W - 22 : 22;
+  const xBack = isRight ? W + 24 : -24;
+  const gh = 64;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(216, 232, 232, 0.45)';
+  ctx.lineWidth = 1.4;
+
+  if (backOnly) {
+    for (let y = GOAL_TOP; y <= GOAL_BOT; y += 17) {
+      drawLine3D(xBack, y, 0, xBack, y, gh);
+    }
+    for (let z = 16; z < gh; z += 16) {
+      drawLine3D(xBack, GOAL_TOP, z, xBack, GOAL_BOT, z);
+      drawLine3D(xLine, GOAL_TOP, z, xBack, GOAL_TOP, z);
+      drawLine3D(xLine, GOAL_BOT, z, xBack, GOAL_BOT, z);
+    }
+  } else {
+    for (let y = GOAL_TOP + 17; y < GOAL_BOT; y += 17) {
+      drawLine3D(xLine, y, gh, xBack, y, gh);
+    }
+    for (let x = Math.min(xLine, xBack) + 11; x < Math.max(xLine, xBack); x += 11) {
+      drawLine3D(x, GOAL_TOP, gh, x, GOAL_BOT, gh);
+    }
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    drawLine3D(xLine, GOAL_TOP, 0, xLine, GOAL_TOP, gh);
+    drawLine3D(xLine, GOAL_BOT, 0, xLine, GOAL_BOT, gh);
+    drawLine3D(xLine, GOAL_TOP, gh, xLine, GOAL_BOT, gh);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#dce6e8';
+    drawLine3D(xLine, GOAL_TOP, gh, xBack, GOAL_TOP, gh);
+    drawLine3D(xLine, GOAL_BOT, gh, xBack, GOAL_BOT, gh);
+    drawLine3D(xBack, GOAL_TOP, 0, xBack, GOAL_TOP, gh);
+    drawLine3D(xBack, GOAL_BOT, 0, xBack, GOAL_BOT, gh);
+    drawLine3D(xBack, GOAL_TOP, gh, xBack, GOAL_BOT, gh);
+  }
+  ctx.restore();
+}
+
+function drawPlayer3D(p, index) {
+  if (red[index]) return;
+  const speed = Math.hypot(p.vx, p.vy);
+  const bob = speed > 10 ? Math.abs(Math.sin(performance.now() * 0.016 + index)) * 4.5 : 0;
+  const base = project(p.x, p.y, 0);
+  const bodyPos = project(p.x, p.y, bob);
+  const s = base.s;
+
+  // Círculo seletor ou efeito de congelamento
+  if (p.frozen > 0) {
+    ctx.save();
+    ctx.strokeStyle = '#a6e3e9';
+    ctx.lineWidth = 4 * s;
+    ctx.beginPath();
+    ctx.ellipse(base.x, base.y, 26 * s, 16 * s, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  } else if (p.user) {
+    ctx.save();
+    ctx.strokeStyle = '#ffe45c';
+    ctx.lineWidth = 3.5 * s;
+    ctx.beginPath();
+    ctx.ellipse(base.x, base.y, 24 * s, 15 * s, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Sombra no gramado
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath();
+  ctx.ellipse(base.x, base.y + 2 * s, 16 * s, 10 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pernas anatômicas arredondadas
+  const stride = speed > 10 ? Math.sin(performance.now() * 0.016 + index) * 5 * s : 0;
+  ctx.fillStyle = p.frozen > 0 ? '#62b6cb' : '#182026';
+  ctx.beginPath();
+  ctx.roundRect(bodyPos.x - 8 * s, bodyPos.y - 12 * s + stride, 5.5 * s, 12 * s, 3 * s);
+  ctx.roundRect(bodyPos.x + 2.5 * s, bodyPos.y - 12 * s - stride, 5.5 * s, 12 * s, 3 * s);
+  ctx.fill();
+
+  // Tronco realista com bordas arredondadas (sem parecer quadrado)
+  const w = 26 * s, h = 28 * s;
+  const tx = bodyPos.x - w / 2, ty = bodyPos.y - 10 * s - h;
+  const grad = ctx.createLinearGradient(tx, ty, tx + w, ty);
+  if (p.frozen > 0) {
+    grad.addColorStop(0, '#caf0f8');
+    grad.addColorStop(0.5, '#90e0ef');
+    grad.addColorStop(1, '#00b4d8');
+  } else if (p.team === 0) {
+    grad.addColorStop(0, '#ff5959');
+    grad.addColorStop(0.5, '#df3434');
+    grad.addColorStop(1, '#8f1919');
+  } else {
+    grad.addColorStop(0, '#5ca3ff');
+    grad.addColorStop(0.5, '#2877e8');
+    grad.addColorStop(1, '#12428a');
+  }
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(tx, ty, w, h, 10 * s); // Bordas bem arredondadas
+  ctx.fill();
+  ctx.strokeStyle = '#ffffffaa';
+  ctx.lineWidth = 1.5 * s;
+  ctx.stroke();
+
+  // Cabeça esférica realista
+  const hy = ty - 9 * s;
+  const hGrad = ctx.createRadialGradient(bodyPos.x - 3 * s, hy - 3 * s, 2 * s, bodyPos.x, hy, 10 * s);
+  hGrad.addColorStop(0, p.frozen > 0 ? '#caf0f8' : '#ffe0bd');
+  hGrad.addColorStop(0.7, p.frozen > 0 ? '#90e0ef' : '#e0ac69');
+  hGrad.addColorStop(1, p.frozen > 0 ? '#0077b6' : '#9c6b30');
+  ctx.fillStyle = hGrad;
+  ctx.beginPath();
+  ctx.arc(bodyPos.x, hy, 9.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#00000033';
+  ctx.lineWidth = s;
+  ctx.stroke();
+
+  // Número na camisa
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold ${Math.max(10, Math.round(13 * s))}px Arial`;
+  ctx.textAlign = 'center';
+  ctx.fillText(p.number, bodyPos.x, ty + h * 0.68);
+
+  // Efeito de gelo se estiver congelado
+  if(p.frozen > 0){
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold ${Math.round(14 * s)}px Arial`;
+    ctx.fillText('❄️', bodyPos.x, hy - 16 * s);
+  }
+}
+
+function drawBall3D() {
+  const ground = project(ball.x, ball.y, 0);
+  const pos = project(ball.x, ball.y, ball.z);
+  const s = pos.s;
+  const r = 9.5 * s;
+
+  const shScale = clamp(1 - (ball.z - 9) / 140, 0.35, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.38)';
+  ctx.beginPath();
+  ctx.ellipse(ground.x, ground.y, 10 * ground.s * shScale, 6.5 * ground.s * shScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cores da bola (branca normal ou azulada brilhante se for a bola de gelo)
+  const bGrad = ctx.createRadialGradient(pos.x - r * 0.35, pos.y - r * 0.35, r * 0.1, pos.x, pos.y, r);
+  if(ball.isIce){
+    bGrad.addColorStop(0, '#e0fbfc');
+    bGrad.addColorStop(0.75, '#90e0ef');
+    bGrad.addColorStop(1, '#0077b6');
+  } else {
+    bGrad.addColorStop(0, '#ffffff');
+    bGrad.addColorStop(0.75, '#e2e8ec');
+    bGrad.addColorStop(1, '#87959e');
+  }
+  ctx.fillStyle = bGrad;
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = ball.isIce ? '#ade8f4' : '#222';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+}
+
+function drawScene(dt){
+  const userP = players.find(p => p.user) || { x: CX, y: CY };
+
+  if (camMode === 0) {
+    let targetX = userP.x + (ball.x - userP.x) * 0.35;
+    let targetY = userP.y + (ball.y - userP.y) * 0.35;
+    cam.x += (targetX - cam.x) * 0.12;
+    cam.y += (targetY - cam.y) * 0.12;
+    cam.zoom += (1.45 - cam.zoom) * 0.1;
+  } else {
+    cam.x += (CX - cam.x) * 0.1;
+    cam.y += (CY - cam.y) * 0.1;
+    cam.zoom += (0.92 - cam.zoom) * 0.1;
+  }
+
+  ctx.clearRect(0, 0, W, H);
+
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+  skyGrad.addColorStop(0, '#13202a');
+  skyGrad.addColorStop(0.25, '#253138');
+  skyGrad.addColorStop(1, '#1c2429');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  drawPoly3D([[0, H], [W, H], [W, H + 18], [0, H + 18]], '#164a27', null);
+
+  for (let x = 0; x < W; x += 100) {
+    const col = (x / 100) % 2 === 0 ? '#298346' : '#24753e';
+    drawPoly3D([[x, 0], [x + 100, 0], [x + 100, H], [x, H]], col, null);
+  }
+
+  // Desenhar áreas de Gelo no gramado ativas
+  iceTraps.forEach(trap => {
+    const tp = project(trap.x, trap.y, 0);
+    ctx.save();
+    ctx.fillStyle = 'rgba(144, 224, 239, 0.45)';
+    ctx.strokeStyle = '#caf0f8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(tp.x, tp.y, trap.radius * tp.s, (trap.radius * 0.6) * tp.s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  ctx.strokeStyle = '#e9f3e8';
+  ctx.lineWidth = 3.5 * cam.zoom;
+  drawPoly3D([[22, 22], [W - 22, 22], [W - 22, H - 22], [22, H - 22]], null, '#e9f3e8', 3.5 * cam.zoom);
+  drawLine3D(CX, 22, 0, CX, H - 22, 0);
+
+  ctx.beginPath();
+  for (let a = 0; a <= 48; a++) {
+    const ang = (a / 48) * Math.PI * 2;
+    const p = project(CX + Math.cos(ang) * 115, CY + Math.sin(ang) * 115, 0);
+    if (a === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+
+  drawPoly3D([[22, 270], [202, 270], [202, 570], [22, 570]], null, '#e9f3e8', 3 * cam.zoom);
+  drawPoly3D([[W - 202, 270], [W - 22, 270], [W - 22, 570], [W - 202, 570]], null, '#e9f3e8', 3 * cam.zoom);
+
+  drawGoal3D(false, true);
+  drawGoal3D(true, true);
+
+  const refP = project(CX, 10, 0);
+  ctx.fillStyle = '#181c20';
+  ctx.beginPath(); ctx.arc(refP.x, refP.y - 16 * refP.s, 9 * refP.s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f1c27d';
+  ctx.beginPath(); ctx.arc(refP.x, refP.y - 30 * refP.s, 7 * refP.s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(11 * refP.s)}px Arial`; ctx.textAlign = 'center';
+  ctx.fillText('JUIZ', refP.x, refP.y - 42 * refP.s);
+
+  const renderList = players.map((p, i) => ({ type: 'player', p, i, y: p.y }));
+  renderList.push({ type: 'ball', y: ball.y });
+  renderList.sort((a, b) => a.y - b.y);
+
+  renderList.forEach(item => {
+    if (item.type === 'player') drawPlayer3D(item.p, item.i);
+    else drawBall3D();
+  });
+
+  drawGoal3D(false, false);
+  drawGoal3D(true, false);
+
+  $('clock').textContent = '00:' + String(Math.ceil(time)).padStart(2, '0');
+}
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => {
+ if (!running) return;
+ if (e.button === 0) {
+  kick(false);
+ } else if (e.button === 2) {
+  e.preventDefault();
+  tackle();
+ }
+});
+
+window.addEventListener('keydown',e=>{
+  if(['w','W','s','S','a','A','d','D','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
+  keys[e.key.toLowerCase()]=true;keys[e.key]=true;
+  let k=e.key.toLowerCase();
+  if(k==='e'&&!e.repeat)tackle();
+  if(k==='q'&&!e.repeat)kick(true, true); // Tecla Q dispara o Super Gelo!
+  if((e.code==='Space'||e.key===' ')&&!e.repeat)kick(false);
+  if(k==='l'&&!e.repeat)pedal();
+  if(k==='c'&&!e.repeat)toggleCam();
+});
+window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;keys[e.key]=false;});
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;const down=e=>{e.preventDefault();keys[k]=true;if(k==='e')tackle();if(k==='q')kick(true, true);if(k==='space')kick(false);if(k==='l')pedal()},up=e=>{e.preventDefault();keys[k]=false};b.addEventListener('pointerdown',down);['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,up))});
+})();
+</script></body></html>
